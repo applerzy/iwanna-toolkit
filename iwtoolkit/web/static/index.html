@@ -1,0 +1,393 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CRIMSON OVERDRIVE · I Wanna 终极修改器</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/app.js"></script>
+</head>
+<body class="app-shell">
+  <!-- Native Frameless Desktop Titlebar -->
+  <header class="titlebar pywebview-drag-region">
+    <div class="tb-left">
+      <img class="tb-icon" src="/static/art/app_icon.png" alt="" draggable="false">
+      <span class="tb-brand">CRIMSON OVERDRIVE</span>
+      <span class="tb-sep" aria-hidden="true">/</span>
+      <span class="tb-sub">I Wanna 终极修改器</span>
+    </div>
+
+    <nav class="mode-switch" role="tablist" aria-label="功能模式">
+      <button id="tab-cheats" role="tab" aria-controls="cheats-panel" aria-selected="true" data-tab="cheats">
+        <svg class="mode-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M11 2.2 4.2 11H10l-1 6.8L15.8 9H10l1-6.8Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+        </svg>
+        <span>修改器</span>
+      </button>
+      <button id="tab-rooms" role="tab" aria-controls="rooms-panel" aria-selected="false" data-tab="rooms" tabindex="-1">
+        <svg class="mode-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="2.8" y="3.5" width="14.4" height="13" rx="2" stroke="currentColor" stroke-width="1.6"/>
+          <path d="M2.8 8.5h14.4M9 8.5v8" stroke="currentColor" stroke-width="1.5"/>
+        </svg>
+        <span>房间透视</span>
+      </button>
+      <button id="tab-code" role="tab" aria-controls="code-panel" aria-selected="false" data-tab="code" tabindex="-1">
+        <svg class="mode-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M7.2 6.5 3.6 10l3.6 3.5M12.8 6.5 16.4 10l-3.6 3.5M11 4.5 9 15.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>工程逆向</span>
+      </button>
+    </nav>
+
+    <div class="tb-right">
+      <button type="button" id="tb-library-btn" class="tb-action-btn" title="打开游戏库速选抽屉">
+        <svg class="mode-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M3 5.8A1.5 1.5 0 0 1 4.5 4.3h4l1.5 1.7h5.5A1.5 1.5 0 0 1 17 7.5v7A1.5 1.5 0 0 1 15.5 16h-11A1.5 1.5 0 0 1 3 14.5v-8.7Z" stroke="currentColor" stroke-width="1.55"/>
+        </svg>
+        <span>游戏库</span>
+      </button>
+      <div class="win-controls" id="win-controls" hidden>
+        <button type="button" id="win-min" class="win-btn" aria-label="最小化" title="最小化">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2 6h8" stroke="currentColor" stroke-width="1.3"/></svg>
+        </button>
+        <button type="button" id="win-max" class="win-btn" aria-label="最大化" title="最大化 / 还原">
+          <svg viewBox="0 0 12 12" fill="none"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1" stroke="currentColor" stroke-width="1.25"/></svg>
+        </button>
+        <button type="button" id="win-close" class="win-btn win-close" aria-label="关闭" title="关闭">
+          <svg viewBox="0 0 12 12" fill="none"><path d="M2.5 2.5 9.5 9.5M9.5 2.5 2.5 9.5" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Slide-Over Floating Game Library Drawer (Hidden by default so Trainer stays ultra-clean) -->
+  <div id="library-backdrop" class="drawer-backdrop" hidden></div>
+  <aside id="library-drawer" class="library-drawer" aria-label="游戏库" hidden>
+    <div class="drawer-head">
+      <div class="drawer-title">
+        <h2>游戏库速选</h2>
+        <span id="library-status" class="pill-count live" role="status"></span>
+      </div>
+      <button type="button" id="drawer-close" class="icon-btn" aria-label="关闭抽屉">✕</button>
+    </div>
+
+    <form id="load-form" class="drawer-load">
+      <label class="sr-only" for="game-path">直接加载路径</label>
+      <input id="game-path" type="text" placeholder="粘贴游戏 .exe / data.win / 目录路径…" required spellcheck="false">
+      <button class="primary" id="load-button">载入</button>
+    </form>
+
+    <form id="browse-form" class="drawer-browse">
+      <label class="sr-only" for="library-path">浏览目录</label>
+      <input id="library-path" type="text" spellcheck="false" required>
+      <div class="library-actions">
+        <button type="button" id="browse-up" disabled>↑ 上级</button>
+        <button id="browse-go">切换目录</button>
+        <button type="button" id="browse-samples">内置样本</button>
+      </div>
+    </form>
+
+    <div class="search-wrap">
+      <svg class="s-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+        <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/>
+        <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+      </svg>
+      <label class="sr-only" for="library-filter">筛选游戏库</label>
+      <input id="library-filter" type="search" placeholder="快速检索游戏名…">
+    </div>
+
+    <div id="library-list" class="item-list drawer-list"></div>
+  </aside>
+
+  <!-- Dropzone Overlay -->
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <div class="drop-card">
+      <img src="/static/art/app_icon.png" alt="" class="drop-ico">
+      <p>松开鼠标，立即载入 I Wanna 游戏</p>
+      <small>支持 GM8.0 / GM8.1 / GMS 1.4 / GMS 2 / 文件夹</small>
+    </div>
+  </div>
+
+  <!-- Main Stage -->
+  <main class="stage">
+    <!-- ==================== MODE 1: COLLECTOR TRAINER ==================== -->
+    <section id="cheats-panel" role="tabpanel" aria-labelledby="tab-cheats" class="panel trainer-stage">
+      <!-- Left Collector Art Poster Column -->
+      <aside class="hero-column">
+        <div class="hero-art-frame">
+          <img class="hero-poster" src="/static/art/hero_poster.png" alt="I Wanna Crimson Overdrive" draggable="false">
+          <div class="hero-scanlines" aria-hidden="true"></div>
+          <div class="hero-vignette" aria-hidden="true"></div>
+
+          <div class="hero-top-bar">
+            <span id="engine" class="badge engine-badge">待加载</span>
+            <span class="hero-edition">BUILD 1.0</span>
+          </div>
+
+          <div class="hero-bottom-info">
+            <div class="hero-eyebrow">TARGET EXECUTABLE</div>
+            <h1 id="hero-game-title" class="hero-game-title">等待载入目标游戏</h1>
+            <p id="counts" class="hero-counts">选择 .exe、游戏文件夹或直接拖入窗口</p>
+
+            <div class="hero-pickers">
+              <button type="button" id="btn-pick-file" class="hero-btn-primary">
+                <svg class="btn-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                  <path d="M3 6.2A1.5 1.5 0 0 1 4.5 4.7h4l1.5 1.7h5.5A1.5 1.5 0 0 1 17 7.9v6.6A1.5 1.5 0 0 1 15.5 16h-11A1.5 1.5 0 0 1 3 14.5V6.2Z" stroke="currentColor" stroke-width="1.6"/>
+                </svg>
+                <span>选择游戏文件</span>
+              </button>
+              <button type="button" id="btn-open-library" class="hero-btn-ghost">
+                <span>游戏库速选</span>
+              </button>
+            </div>
+            <div class="hero-drop-hint">✦ 支持直接拖入 .exe 或文件夹 · 原游戏只读绝不损坏</div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Right Tactical Trainer Control Deck -->
+      <div class="trainer-deck">
+        <div class="deck-status-bar">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <div class="work-status" id="work-status" role="status">请点击左侧「选择游戏文件」或「游戏库速选」，也可以直接把 I Wanna 拖进来。</div>
+        </div>
+
+        <div id="patch-notice" class="notice" hidden>
+          <p id="patch-message"></p>
+          <div class="row">
+            <button type="button" class="btn-amber" data-tab="rooms">进入房间透视</button>
+            <button type="button" class="btn-amber" data-tab="code">进入工程逆向</button>
+          </div>
+        </div>
+
+        <div id="patch-content" class="deck-body">
+          <form id="patch-form" class="deck-form">
+            <fieldset id="patch-fields" class="deck-fieldset" disabled>
+              <!-- Compact Target-Lock Strip -->
+              <div class="lock-strip">
+                <div class="lock-chips">
+                  <span class="lock-chip"><i class="dot-cyan"></i>玩家 <strong id="player-match">未识别</strong></span>
+                  <span class="lock-chip"><i class="dot-crimson"></i>死亡 <strong id="kill-match">未识别</strong></span>
+                  <span class="lock-chip"><i class="dot-emerald"></i>存档 <strong id="save-match">未识别</strong></span>
+                </div>
+                <button type="button" id="toggle-overrides" class="override-btn" aria-expanded="false">
+                  ⚙ 手动覆写
+                </button>
+              </div>
+
+              <!-- Collapsible Manual Override Drawer -->
+              <div id="override-tray" class="override-tray" hidden>
+                <label class="ov-field" for="player-override">
+                  <span>玩家对象</span>
+                  <select id="player-override"><option value="">自动识别</option></select>
+                </label>
+                <label class="ov-field" for="kill-override">
+                  <span>死亡脚本 / 事件</span>
+                  <select id="kill-override"><option value="">自动识别</option></select>
+                </label>
+                <label class="ov-field" id="death-event-field" for="kill-event" hidden>
+                  <span>指定死亡事件</span>
+                  <select id="kill-event"><option value="">选择事件</option></select>
+                </label>
+                <label class="ov-field" for="save-override">
+                  <span>存档脚本</span>
+                  <select id="save-override"><option value="">自动识别</option></select>
+                </label>
+              </div>
+
+              <!-- FLiNG-Style Big Tactile Cheat Modules -->
+              <div class="cheat-rows">
+                <label class="cheat-row row-god">
+                  <kbd class="keycap key-crimson">F1</kbd>
+                  <div class="cheat-meta">
+                    <div class="cheat-title">全程无敌 <span class="en-tag">GOD MODE</span></div>
+                    <div class="cheat-desc">免疫刺、苹果、弹幕与死亡脚本，游戏内按 F1 随时开关</div>
+                  </div>
+                  <input id="god" type="checkbox" class="led-switch switch-crimson" checked>
+                </label>
+
+                <div class="cheat-row row-teleport">
+                  <kbd class="keycap key-cyan">TP</kbd>
+                  <div class="cheat-meta">
+                    <div class="cheat-title">鼠标点哪瞬移到哪 <span class="en-tag">BLINK TELEPORT</span></div>
+                    <div class="cheat-desc">无视镜头偏移瞬移到光标位置并自动清零惯性</div>
+                  </div>
+                  <div class="tp-segment" role="group" aria-label="鼠标瞬移触发方式">
+                    <button type="button" data-tp="middle" aria-pressed="true">中键</button>
+                    <button type="button" data-tp="ctrl_left" aria-pressed="false">Ctrl+左</button>
+                    <button type="button" data-tp="right" aria-pressed="false">右键</button>
+                  </div>
+                  <select id="teleport" class="sr-only" tabindex="-1">
+                    <option value="middle">中键</option>
+                    <option value="ctrl_left">Ctrl + 左键</option>
+                    <option value="right">右键</option>
+                  </select>
+                </div>
+
+                <label class="cheat-row">
+                  <kbd class="keycap">F2</kbd>
+                  <div class="cheat-meta">
+                    <div class="cheat-title">空中无限跳 <span class="en-tag">INFINITE JUMP</span></div>
+                    <div class="cheat-desc">突破二段跳限制，按跳跃键可在空中无限续跳</div>
+                  </div>
+                  <input id="jump" type="checkbox" class="led-switch">
+                </label>
+
+                <label class="cheat-row">
+                  <kbd class="keycap">F3</kbd>
+                  <div class="cheat-meta">
+                    <div class="cheat-title">阴间机关透视 <span class="en-tag">X-RAY REVEAL</span></div>
+                    <div class="cheat-desc">把透明刺、假墙与隐身触发器全部框选显形（GM8）</div>
+                  </div>
+                  <input id="reveal" type="checkbox" class="led-switch">
+                </label>
+
+                <label class="cheat-row">
+                  <kbd class="keycap">F7/F8</kbd>
+                  <div class="cheat-meta">
+                    <div class="cheat-title">随地存读档 · 联动原存档 <span class="en-tag">QUICK SAVE</span></div>
+                    <div class="cheat-desc">F7 原地记录位置 / F8 瞬回；开启开关则同步调用原存档脚本</div>
+                  </div>
+                  <input id="use-save" type="checkbox" class="led-switch">
+                </label>
+
+                <label class="cheat-row">
+                  <kbd class="keycap">F9</kbd>
+                  <div class="cheat-meta">
+                    <div class="cheat-title">游戏内状态浮条 <span class="en-tag">MINI HUD</span></div>
+                    <div class="cheat-desc">左上角极简实时显示无敌、瞬移与变速状态（GM8）</div>
+                  </div>
+                  <input id="hud" type="checkbox" class="led-switch">
+                </label>
+              </div>
+
+              <!-- Built-in Always-On Hotkeys & Aux Copy -->
+              <div class="builtin-strip">
+                <div class="builtin-keys">
+                  <span><kbd>PgUp / PgDn</kbd> 上一房 / 下一房</span>
+                  <span><kbd>F5 / F6</kbd> 0.5x 慢动作 / 1.5x 加速</span>
+                </div>
+                <label class="aux-check">
+                  <input id="copy-aux" type="checkbox" checked>
+                  <span>同步复制游戏 DLL/音乐</span>
+                </label>
+              </div>
+
+              <p id="engine-features" class="engine-note"></p>
+              <dl id="shortcuts" hidden></dl>
+
+              <!-- Hero Launch Footer -->
+              <div class="launch-dock">
+                <button class="btn-export-copy" value="patch">仅生成修改版</button>
+                <button class="btn-ignite" value="launch">
+                  <svg class="btn-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <path d="M6.2 4.2 15.8 10l-9.6 5.8V4.2Z" fill="currentColor"/>
+                  </svg>
+                  <span>生成并启动作弊版游戏</span>
+                </button>
+              </div>
+            </fieldset>
+            <div id="patch-result" class="result" hidden></div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 2: ROOM BLUEPRINT INSPECTOR ==================== -->
+    <section id="rooms-panel" role="tabpanel" aria-labelledby="tab-rooms" class="panel rooms-panel" hidden>
+      <div class="room-nav panel-box">
+        <div class="box-head"><h2>房间列表</h2></div>
+        <div class="search-wrap compact-search">
+          <svg class="s-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/>
+            <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <label class="sr-only" for="room-filter">筛选房间</label>
+          <input id="room-filter" type="search" placeholder="筛选房间名或编号…">
+        </div>
+        <div id="room-list" class="item-list"></div>
+      </div>
+
+      <div class="map panel-box">
+        <div class="map-toolbar">
+          <div class="zoom-group" aria-label="画布缩放">
+            <button id="zoom-out" aria-label="缩小" title="缩小">−</button>
+            <output id="zoom-level" class="zoom-readout">100%</output>
+            <button id="zoom-in" aria-label="放大" title="放大">+</button>
+            <button id="zoom-fit" title="缩放至适应窗口">适应</button>
+            <button id="zoom-reset" title="重置为 100%">1:1</button>
+          </div>
+          <div class="row map-options">
+            <label class="chip-toggle"><input id="grid" type="checkbox"><span>32px 网格</span></label>
+            <label class="chip-toggle chip-hidden"><input id="hidden-objects" type="checkbox" checked><span>显形隐藏机关</span></label>
+            <label class="chip-toggle chip-hazard"><input id="hazards" type="checkbox" checked><span>高亮致命物</span></label>
+            <label class="chip-toggle"><input id="object-names" type="checkbox"><span>显示对象名</span></label>
+          </div>
+        </div>
+
+        <div class="viewport" id="viewport">
+          <canvas id="room-canvas" aria-label="房间地图"></canvas>
+          <div id="map-empty" class="map-empty">加载游戏后在左侧选择房间，即可 X 光透视全部贴图与隐藏机关</div>
+          <div id="tooltip" class="tooltip" hidden></div>
+        </div>
+
+        <div class="map-footer">
+          <span id="coords" class="mono-pill">坐标 —</span>
+          <span id="map-status" role="status"></span>
+          <span class="hint-text">滚轮缩放 · 拖拽平移 · 单击物体看代码</span>
+        </div>
+      </div>
+
+      <aside class="inspector panel-box">
+        <div class="box-head"><h2>房间与物体检视</h2></div>
+        <div id="room-info" class="muted">选择房间后显示尺寸、Creation Code 与点击物体代码。</div>
+        <div id="instance-info"></div>
+      </aside>
+    </section>
+
+    <!-- ==================== MODE 3: REVERSE ENGINEERING & EXPORT ==================== -->
+    <section id="code-panel" role="tabpanel" aria-labelledby="tab-code" class="panel code-stage" hidden>
+      <div class="panel-box export-banner">
+        <div class="export-copy">
+          <h2>一键逆向还原 GameMaker 工程</h2>
+          <p id="export-hint" class="muted">加载游戏后可一键还原标准 .gm81 / .gmk / .project.gmx 工程与全部贴图代码，方便直接学习作者写法。</p>
+        </div>
+        <form id="export-form" class="row export-controls">
+          <label for="export-format" class="sr-only">导出格式</label>
+          <select id="export-format" disabled><option value="auto">自动推荐</option></select>
+          <button class="btn-ignite btn-sm" id="export-button" disabled>一键导出 GM 工程</button>
+        </form>
+        <div id="export-result" class="result" hidden></div>
+      </div>
+
+      <div class="code-layout">
+        <div class="panel-box code-nav">
+          <div class="box-head"><h2>GML 代码检索</h2></div>
+          <form id="search-form" class="search-row">
+            <div class="search-wrap">
+              <svg class="s-ico" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.5" stroke="currentColor" stroke-width="1.6"/>
+                <path d="m13.2 13.2 3.3 3.3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+              <label for="code-query" class="sr-only">全局代码搜索</label>
+              <input id="code-query" type="search" placeholder="搜索脚本、函数或机关写法…" required>
+            </div>
+            <button id="search-button" class="primary" disabled>搜索</button>
+          </form>
+          <div class="segmented code-modes" aria-label="代码来源">
+            <button type="button" data-mode="scripts" aria-pressed="true">全部脚本</button>
+            <button type="button" data-mode="objects" aria-pressed="false">全部对象</button>
+            <button type="button" data-mode="results" aria-pressed="false">搜索结果</button>
+          </div>
+          <div id="code-list" class="item-list"></div>
+        </div>
+
+        <article class="panel-box reader">
+          <div class="box-head"><h2 id="reader-title">GML 代码阅读器</h2></div>
+          <div id="reader-content" class="muted">在左侧点选脚本、对象或搜索命中项，即刻高亮阅读并一键复制源码。</div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
