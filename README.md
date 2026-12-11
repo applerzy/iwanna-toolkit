@@ -4,94 +4,72 @@
   <strong>简体中文</strong> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a>
 </p>
 
-一款**零单款特判**的 I Wanna 通用练习、完整即时存读档（MAME 风格回档）、房间查看与游戏下载工具（Windows 10 / 11 64 位，内置简中 / English / 日本語三语实时切换）。
+一个给 I Wanna 游戏用的通用练习工具。支持 Windows 10/11 64 位，界面可以在中文、English、日本語之间随时切换。
 
-> **下载成品**：前往右侧 **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)** 下载单文件 `i wanna toolkit.exe`（约 30 MB，免安装，开箱即用）。
+直接去右侧 **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)** 下载 `i wanna toolkit.exe` 就能用，不用安装。
 
----
+## 能做什么
 
-## 核心特性
+- **随时暂停和回档**：按 `P` 暂停，`F7` 存档，`F8` 读档，`Shift+F8` 读档并重抽随机。画面、弹幕、计时器和音乐会一起定格和还原，最多存 50 个带截图的档，关掉游戏重开也能直接读。
+- **练习辅助**：无敌、限命护盾、受击计次、无限跳、按住连射、鼠标瞬移、透视隐藏刺和假墙、变速、时间轴快进快退 5 秒、上下切房、分段计时。也可以自己加改键、单像素微移、一键 JC 和一键 BH。
+- **看房间和选房直进**：直接看游戏的地图、对象和脚本，挑任意一关直接进去练，也能导出里面的图片和音频。
+- **内置游戏下载库**：在工具里直接逛 Fangame Archive 和 Delicious Fruit，看评分和评论，下完自动解压直接开练。
+- **不碰原版和真档**：补丁副本和练习存档都放在单独目录，不会改坏原来的游戏和存档。自带自动检查更新。
 
-- **通用暂停与完整回档（GM8 / GM8.2 / GMS 1.4 & 2.0）**
-  - `P` 全局暂停 / 继续：画面、弹幕、计时器与 BGM 同步定格。
-  - `F7` / `F8` / `Shift+F8`：保存完整现场（阶段、弹幕、速度、计时与音频进度），支持原随机续跑或重抽后续随机，50 个槽位带截图管理并支持关游戏后冷启动直读。
-- **全套跳刺 / 综合 / 耐久练习辅助**
-  - 实时生效：无敌 / 限命护盾、受击计数、无限跳、按住连射、鼠标瞬移、隐藏刺/假墙透视、自由变速、时间轴 ±5 秒跳转、房间切换与速通分段计时。
-  - 键位自定义：额外改键、单像素微移（A/D）、一键 JC / BH 与自定义暂停键。
-- **房间查看与选房直进**
-  - 可视化浏览地图、对象、脚本与时间轴，直接选房直进练习或导出资源。
-- **内置「游戏下载库」**
-  - 集成 **Fangame Archive** 与 **Delicious Fruit** 浏览、高级筛选、玩家评论、多线程 Range 分片高速下载、安全解压与一键载入练习。
-- **隔离安全设计**
-  - 所有补丁副本均生成于本地 `output/` 目录与独立隔离存档目录，绝不修改原版游戏与真实存档；内置 GitHub 自动检查更新。
+## 支持范围
 
----
+- 大部分 GM8（8.0 / 8.1 / 8.2）和 GMS 1.4 / 2.0 作品都能正常回档和练习。
+- GMS 2.3+ 和 YYC 作品目前只能看房间和导出资源，游玩请直接开原版。
+- 其他引擎作品载入时会直接提示不支持。
 
-## 使用前立场
+## 使用约定
 
-- **仅限个人练习与研究**：请勿使用无敌、辅助、变速或回档录像冒充正式通关、无伤或首通成绩（练习模式下画面右下角自带水印标识）。
-- **尊重原作者**：不鼓励强破加壳或反解析保护；查看到的地图、代码与素材严禁搬运抄袭、二次分发或恶意剧透。
-- **备份习惯**：尽管工具默认隔离运行且不改动原版文件，重要存档仍建议定期备份。
-
----
+- 只用于个人练习和研究，别拿开了辅助或回档的录像去冒充正式通关或无伤。
+- 尊重原作者，别拿工具里看到的地图、脚本和素材去抄袭、二次分发或恶意剧透。
+- 工具默认隔离运行，但重要存档平时还是建议自己留一份备份。
 
 ## 常用快捷键
 
-| 快捷键 | 功能 |
+| 快捷键 | 说明 |
 | --- | --- |
-| `P` | 全局暂停 / 继续 |
-| `F7` | 保存完整现场与截图 |
-| `F8` / `Shift + F8` | 读取槽位（原随机 / 重抽后续随机） |
-| `F1` / `Shift + F1` | 开关无敌（填命数则为限命护盾） |
-| `F10` / `Shift + F10` | 清零受击并回满护盾 / 开关受击计数 |
+| `P` | 暂停 / 继续 |
+| `F7` | 存档并截图 |
+| `F8` | 读档 |
+| `Shift + F8` | 读档并重抽后续随机 |
+| `F1` | 开关无敌或限命护盾 |
+| `F10` / `Shift + F10` | 清零受击并回满护盾 / 开关计次 |
 | `Insert` / `End` | 开关无限跳 / 开关连射 |
-| `Shift + F3` / `F3` | 开关鼠标瞬移 / 透视隐藏刺与假墙 |
-| `F5` / `F6` | 减速 / 加速（按住 `Shift` 恢复 1×） |
-| `[` / `]` | 时间轴前后跳 5 秒 |
-| `PgUp` / `PgDn` / `Home` | 上一房 / 下一房 / 回到选房起点 |
-| `F9` / `F12` | 开关状态 HUD / 计时器 |
+| `Shift + F3` / `F3` | 开关鼠标瞬移 / 透视隐藏刺和假墙 |
+| `F5` / `F6` | 减速 / 加速，按住 `Shift` 恢复原速 |
+| `[` / `]` | 时间轴后退 / 前进 5 秒 |
+| `PgUp` / `PgDn` / `Home` | 上一房 / 下一房 / 回到起点 |
+| `F9` / `F12` | 开关状态栏 / 计时器 |
 
-更多说明见 [使用说明.txt](使用说明.txt)（[English](UserGuide_EN.txt) / [日本語](UserGuide_JA.txt)）。
+更详细的说明在 [使用说明.txt](使用说明.txt)（[English](UserGuide_EN.txt) / [日本語](UserGuide_JA.txt)）。
 
----
+## 自己编译
 
-## 从源码运行与构建
+需要 Windows 64 位、Python 3.12+；如果要自己编内置 GM8 运行器，还需要 Rust、VS C++ Build Tools 和 CMake。
 
-### 1. 环境准备
-- Python 3.12+（Windows 64 位）
-- Rust 工具链（`stable-x86_64-pc-windows-msvc`）+ Visual Studio C++ Build Tools + CMake（仅编译内置 OpenGMK 运行器时需要）
-
-### 2. 安装 Python 依赖并编译可选加速扩展
 ```powershell
+# 1. 安装依赖并编译加速扩展
 pip install -r requirements.txt
 python setup.py build_ext --inplace
-```
 
-### 3. 编译修改版 OpenGMK 运行器（GM8 完整回档引擎）
-```powershell
+# 2. 编译内置 GM8 运行器
 cd third_party\opengmk
 cargo build --release -p gm8emulator
 Copy-Item target\release\gm8emulator.exe ..\..\iwtoolkit\gm8\runner\gm8emulator.exe -Force
-```
+cd ..\..
 
-### 4. 运行与打包
-```powershell
-# 直接启动桌面界面
+# 3. 启动或打包
 python -m iwtoolkit.qt_app.main
-
-# 运行单元测试
-$env:QT_QPA_PLATFORM = "offscreen"
-python -B -m unittest discover -s tests -q
-
-# 打包瘦身单文件 EXE（需先安装 pyinstaller）
 pyinstaller --noconfirm --clean "packaging\i wanna toolkit.spec"
 ```
 
----
+## 开源协议与反馈
 
-## 开源协议与致谢
+使用 **GPL-2.0** 协议开源，见 [LICENSE](LICENSE) 和 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-本项目基于 **GNU General Public License v2.0 (GPL-2.0)** 开源，详见 [LICENSE](LICENSE) 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
-- 特别致谢 **OpenGMK / gm8emulator** 开源项目（修改后的完整源码位于 `third_party/opengmk/`）。
-- 反馈 Bug 或建议欢迎直接提交 [GitHub Issue](https://github.com/applerzy/iwanna-toolkit/issues)。
+- 感谢 **OpenGMK / gm8emulator** 开源项目，修改后的源码在 `third_party/opengmk/`。
+- 遇到崩溃、报错或建议欢迎直接提 [Issue](https://github.com/applerzy/iwanna-toolkit/issues)，附上游戏名、版本号和报错截图就行。
