@@ -286,9 +286,44 @@ def code_relocation(form, injections, tails=None, inline=None, added_codes=()):
     return body, move, chain, new_headers
 
 
+GMS14_MIN_SLEEP_MARGIN = 15
+
+
+def _gms14_sleep_margin_field(form, min_margin: int = GMS14_MIN_SLEEP_MARGIN):
+    """Return the OPTN byte offset of @@SleepMargin's value pointer if GMS 1.4 sets it below min_margin."""
+    if form.version[0] >= 2 or b"OPTN" not in form.chunks:
+        return None
+    start, end = form.chunks[b"OPTN"]
+    optn = form.data[start:end]
+    if len(optn) < 4:
+        return None
+    c_off = 60 if u32(optn, 0) == 0x80000000 else 140
+    if c_off + 4 > len(optn):
+        return None
+    count = u32(optn, c_off)
+    if c_off + 4 + count * 8 > len(optn):
+        return None
+    for index in range(count):
+        pos = c_off + 4 + index * 8
+        key_ptr, val_ptr = struct.unpack_from("<2I", optn, pos)
+        key_id = form.string_pointers.get(key_ptr)
+        val_id = form.string_pointers.get(val_ptr)
+        if key_id is None or val_id is None or form.strings[key_id] != "@@SleepMargin":
+            continue
+        try:
+            current = int(form.strings[val_id].strip())
+        except ValueError:
+            return None
+        return (pos + 4) if 0 <= current < min_margin else None
+    return None
+
+
 def relocate_form(form, symbols, injections, tails=None, inline=None, *, controller=None, save_name=None):
     if save_name is not None:
         symbols.string(save_name)
+    sleep_margin_field = _gms14_sleep_margin_field(form)
+    if sleep_margin_field is not None:
+        symbols.string(str(GMS14_MIN_SLEEP_MARGIN))
     data = form.data
     code, move_code, chain, new_headers = code_relocation(
         form, injections, tails, inline, controller.codes if controller else ()
@@ -459,6 +494,8 @@ def relocate_form(form, symbols, injections, tails=None, inline=None, *, control
             struct.pack_into("<Q", options, 8, flags & ~0x3E00)
         elif len(options) >= 80:
             options[60:80] = bytes(20)
+        if sleep_margin_field is not None:
+            struct.pack_into("<I", options, sleep_margin_field, name_pointer(str(GMS14_MIN_SLEEP_MARGIN)))
     output = bytearray(b"FORM" + pack(pos - 16))
     for tag, body in payloads.items():
         output.extend(tag + pack(len(body)))
@@ -1560,7 +1597,7 @@ def patch_game(source, out, config, *, parsed=None):
         destination = out / source.path.name
         if destination.resolve().is_relative_to(original):
             raise FormatError("data.win 输出与原游戏目录重合")
-        copy_game_files(original, out, exclude=source.path, original=original)
+        copy_game_files(original, out, exclude=source.path, original=original, skip_blocked=True)
         replace_file(destination, result)
     else:
         with workspace_temp() as tmp:
@@ -1572,12 +1609,70 @@ def patch_game(source, out, config, *, parsed=None):
             replace_file(win, result)
             copy_game_files(base, out, original=original)
             destination = out / win.relative_to(base)
-    project, _ = parsed
+    project, form = parsed
     for exe in destination.parent.glob("*.exe"):
         if not exe.resolve().is_relative_to(original):
             repair_gms_runner_pe(exe)
+    if form.version[0] < 2 and not destination.parent.resolve().is_relative_to(original):
+        repair_gms_options_ini(destination.parent)
     seed_isolated_saves(project.source.path, project.metadata.get("name") or "")
     return destination
+
+
+def repair_gms_options_ini(out_dir: Path, *, min_margin: int = GMS14_MIN_SLEEP_MARGIN) -> bool:
+    """Raise GMS 1.4 options.ini SleepMargin to avoid Win11 per-process 15.625ms timer stutter."""
+    ini_path = Path(out_dir) / "options.ini"
+    if not ini_path.is_file():
+        replace_file(ini_path, f"[Windows]\nSleepMargin={min_margin}\n".encode("utf-8"))
+        return True
+    try:
+        raw = ini_path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
+    lines = raw.splitlines(keepends=True)
+    in_windows = False
+    has_windows = False
+    windows_insert_at = len(lines)
+    updated = False
+    found_key = False
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            if in_windows:
+                windows_insert_at = index
+            in_windows = stripped[1:-1].strip().casefold() == "windows"
+            if in_windows:
+                has_windows = True
+                windows_insert_at = index + 1
+            continue
+        if in_windows:
+            if stripped and not stripped.startswith((";", "#")):
+                windows_insert_at = index + 1
+            match = re.match(r"^(\s*SleepMargin\s*=\s*)(-?\d+)(.*)$", line, re.I)
+            if match:
+                found_key = True
+                current = int(match.group(2))
+                if 0 <= current < min_margin:
+                    eol = "\r\n" if line.endswith("\r\n") else ("\n" if line.endswith("\n") else "")
+                    rest = match.group(3).rstrip("\r\n")
+                    lines[index] = f"{match.group(1)}{min_margin}{rest}{eol}"
+                    updated = True
+                break
+    if not found_key:
+        eol = "\r\n" if "\r\n" in raw else "\n"
+        if has_windows:
+            if windows_insert_at > 0 and not lines[windows_insert_at - 1].endswith(("\n", "\r")):
+                lines[windows_insert_at - 1] += eol
+            lines.insert(windows_insert_at, f"SleepMargin={min_margin}{eol}")
+        else:
+            if lines and not lines[-1].endswith(("\n", "\r")):
+                lines[-1] += eol
+            lines.append(f"[Windows]{eol}SleepMargin={min_margin}{eol}")
+        updated = True
+    if not updated:
+        return False
+    replace_file(ini_path, "".join(lines).encode("utf-8"))
+    return True
 
 
 def repair_gms_runner_pe(exe_path: Path) -> bool:

@@ -1,5 +1,5 @@
 ============================================
-       i wanna toolkit  v1.0.0  User Guide
+       i wanna toolkit  v1.0.1  User Guide
 ============================================
 
 [ 1. Overview & Author's Stance ]

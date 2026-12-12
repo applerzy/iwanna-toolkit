@@ -858,7 +858,10 @@ def patch_game(source, out, config, copy_aux=False, *, parsed=None):
                         isolated_output=not out.is_relative_to(source_path.parent))
     out.mkdir(parents=True, exist_ok=True)
     if copy_aux:
-        copy_game_files(source_path.parent, out, exclude=source_path, original=source_path.parent)
+        copy_game_files(
+            source_path.parent, out, exclude=source_path, original=source_path.parent,
+            skip_exe=True, skip_blocked=True,
+        )
     replace_file(output, result)
     return output
 

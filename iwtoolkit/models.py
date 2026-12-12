@@ -22,9 +22,9 @@ class FormatError(ValueError):
 
 def workspace_temp():
     try:
-        return tempfile.TemporaryDirectory(prefix=".iwtoolkit-", dir=ROOT)
+        return tempfile.TemporaryDirectory(prefix=".iwtoolkit-", dir=ROOT, ignore_cleanup_errors=True)
     except OSError:
-        return tempfile.TemporaryDirectory(prefix="iwtoolkit-")
+        return tempfile.TemporaryDirectory(prefix="iwtoolkit-", ignore_cleanup_errors=True)
 
 
 def output_path(path):
@@ -40,7 +40,8 @@ def replace_file(path, contents):
     if path.is_symlink():
         raise FormatError(f"输出与符号链接重合：{path}")
     path = output_path(path)
-    with tempfile.TemporaryDirectory(prefix=".iwtoolkit-write-", dir=path.parent) as staging:
+    with tempfile.TemporaryDirectory(prefix=".iwtoolkit-write-", dir=path.parent,
+                                     ignore_cleanup_errors=True) as staging:
         temp = Path(staging) / path.name
         if isinstance(contents, Path):
             shutil.copy2(contents, temp)
@@ -89,7 +90,37 @@ def replace_file(path, contents):
         ) from last_err
 
 
-def copy_game_files(source, out, *, exclude=None, original=None):
+_AV_BLOCK_WINERRORS = {5, 32, 225, 226}
+
+
+def _is_companion_worm_exe(directory: Path, name: str, files_lower: set[str]) -> bool:
+    """Detect classic Windows companion worm remnants (<Game>Srv.exe <= 512 KiB beside <Game>.exe)."""
+    low = name.casefold()
+    if not low.endswith("srv.exe") or len(low) <= 7:
+        return False
+    sibling = low[:-7] + ".exe"
+    if sibling not in files_lower:
+        return False
+    try:
+        return (directory / name).stat().st_size <= 512 * 1024
+    except OSError:
+        return True
+
+
+def _is_blocked_aux_error(exc: Exception) -> bool:
+    if isinstance(exc, PermissionError):
+        return True
+    if isinstance(exc, OSError) and getattr(exc, "winerror", None) in _AV_BLOCK_WINERRORS:
+        return True
+    cause = getattr(exc, "__cause__", None)
+    if isinstance(cause, PermissionError):
+        return True
+    if isinstance(cause, OSError) and getattr(cause, "winerror", None) in _AV_BLOCK_WINERRORS:
+        return True
+    return False
+
+
+def copy_game_files(source, out, *, exclude=None, original=None, skip_exe=False, skip_blocked=False):
     out = output_path(out)
     for directory, dirs, files in source.walk():
         dirs[:] = [name for name in dirs if not (directory / name).is_junction()]
@@ -97,12 +128,22 @@ def copy_game_files(source, out, *, exclude=None, original=None):
         if not target.is_relative_to(out) or (original and target.is_relative_to(original)):
             raise FormatError(f"辅助文件输出路径超出目标目录：{target}")
         target.mkdir(parents=True, exist_ok=True)
+        files_lower = {name.casefold() for name in files}
         for name in files:
             path = directory / name
             if path == exclude or path.is_symlink():
                 continue
+            if skip_exe and name.casefold().endswith(".exe"):
+                continue
+            if _is_companion_worm_exe(directory, name, files_lower):
+                continue
             dest = target / name
-            replace_file(dest, path)
+            try:
+                replace_file(dest, path)
+            except (OSError, FormatError) as exc:
+                if skip_blocked and _is_blocked_aux_error(exc):
+                    continue
+                raise
 
 
 def decode(data):

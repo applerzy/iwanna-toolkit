@@ -536,6 +536,10 @@ def publish_files(stage, out, *, preserve_existing_aux=False):
         if target.exists() and target.is_dir() != path.is_dir():
             raise RequestError(f"输出路径与现有文件类型冲突：{target}")
         plan.append((path, target))
+    has_gms_payload = any(
+        path.is_file() and path.name.casefold() in (*WIN_NAMES, "game.unx", "game.ios")
+        for path, _ in plan
+    )
     out.mkdir(parents=True, exist_ok=True)
     for path, target in plan:
         if path.is_dir():
@@ -543,7 +547,11 @@ def publish_files(stage, out, *, preserve_existing_aux=False):
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             low = target.name.casefold()
-            is_patched_payload = low.endswith("_iwmod.exe") or low in (*WIN_NAMES, "game.unx", "game.ios")
+            is_patched_payload = (
+                low.endswith("_iwmod.exe")
+                or low in (*WIN_NAMES, "game.unx", "game.ios")
+                or (has_gms_payload and low == "options.ini")
+            )
             if not is_patched_payload and target.is_file():
                 if preserve_existing_aux:
                     continue

@@ -872,4 +872,101 @@ class ReleaseRegressions(unittest.TestCase):
             publish_files(stage2, out, preserve_existing_aux=False)
             self.assertEqual((out / "save3").read_bytes(), b"orig_save3")
 
+    def test_publish_files_refreshes_gms_options_ini_but_preserves_gm8_options_ini(self):
+        import tempfile
+        from pathlib import Path
+        from iwtoolkit.web.server import publish_files
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # GMS payload refreshes options.ini even with preserve_existing_aux=True.
+            s1, s2, out_gms = root / "gms1", root / "gms2", root / "out_gms"
+            s1.mkdir(); s2.mkdir()
+            (s1 / "data.win").write_bytes(b"v1")
+            (s1 / "options.ini").write_text("[Windows]\nSleepMargin=1\n", encoding="utf-8")
+            publish_files(s1, out_gms, preserve_existing_aux=True)
+            (s2 / "data.win").write_bytes(b"v2")
+            (s2 / "options.ini").write_text("[Windows]\nSleepMargin=15\n", encoding="utf-8")
+            publish_files(s2, out_gms, preserve_existing_aux=True)
+            self.assertIn("SleepMargin=15", (out_gms / "options.ini").read_text(encoding="utf-8"))
+
+            # GM8 payload keeps player-modified options.ini intact.
+            g1, g2, out_gm8 = root / "gm8_1", root / "gm8_2", root / "out_gm8"
+            g1.mkdir(); g2.mkdir()
+            (g1 / "game_iwmod.exe").write_bytes(b"v1")
+            (g1 / "options.ini").write_text("volume=100\n", encoding="utf-8")
+            publish_files(g1, out_gm8, preserve_existing_aux=True)
+            (out_gm8 / "options.ini").write_text("volume=40\n", encoding="utf-8")
+            (g2 / "game_iwmod.exe").write_bytes(b"v2")
+            (g2 / "options.ini").write_text("volume=100\n", encoding="utf-8")
+            publish_files(g2, out_gm8, preserve_existing_aux=True)
+            self.assertEqual((out_gm8 / "options.ini").read_text(encoding="utf-8"), "volume=40\n")
+
+    def test_repair_gms_options_ini_raises_low_sleep_margin(self):
+        import tempfile
+        from pathlib import Path
+        from iwtoolkit.gms.patcher import repair_gms_options_ini
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Missing file -> creates [Windows] SleepMargin=15
+            self.assertTrue(repair_gms_options_ini(root))
+            self.assertIn("SleepMargin=15", (root / "options.ini").read_text(encoding="utf-8"))
+
+            # Existing SleepMargin=1 -> upgraded while keeping other keys
+            (root / "options.ini").write_text(
+                "[Windows]\r\nCreateTexturesOnDemand=0\r\nAlternateSyncMethod=0\r\nSleepMargin=1\r\n",
+                encoding="utf-8",
+            )
+            self.assertTrue(repair_gms_options_ini(root))
+            text = (root / "options.ini").read_text(encoding="utf-8")
+            self.assertIn("SleepMargin=15", text)
+            self.assertIn("AlternateSyncMethod=0", text)
+
+            # Already >= 15 -> untouched
+            (root / "options.ini").write_text("[Windows]\nSleepMargin=20\n", encoding="utf-8")
+            self.assertFalse(repair_gms_options_ini(root))
+            self.assertIn("SleepMargin=20", (root / "options.ini").read_text(encoding="utf-8"))
+
+    def test_copy_game_files_skips_companion_worm_sibling_exe_and_av_blocked_aux(self):
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from iwtoolkit.models import copy_game_files, replace_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src, out_gm8, out_gms = root / "src", root / "out_gm8", root / "out_gms"
+            src.mkdir()
+            (src / "MyGame.exe").write_bytes(b"MZ" + b"\0" * 2048)
+            (src / "MyGameSrv.exe").write_bytes(b"MZ" + b"\0" * 56000)
+            (src / "OtherHelper.exe").write_bytes(b"MZ" + b"\0" * 2048)
+            (src / "bgm.ogg").write_bytes(b"OggS")
+            (src / "blocked.dll").write_bytes(b"MZ")
+
+            real_replace = replace_file
+
+            def flaky_replace(dest, content):
+                if dest.name == "blocked.dll":
+                    raise PermissionError(13, "Access denied", str(dest))
+                return real_replace(dest, content)
+
+            with patch("iwtoolkit.models.replace_file", side_effect=flaky_replace):
+                copy_game_files(src, out_gm8, exclude=src / "MyGame.exe", skip_exe=True, skip_blocked=True)
+                copy_game_files(src, out_gms, exclude=None, skip_exe=False, skip_blocked=True)
+
+            # GM8 skips all sibling .exe (including worm) and AV-blocked aux, keeps real media
+            self.assertTrue((out_gm8 / "bgm.ogg").is_file())
+            self.assertFalse((out_gm8 / "MyGameSrv.exe").exists())
+            self.assertFalse((out_gm8 / "OtherHelper.exe").exists())
+            self.assertFalse((out_gm8 / "blocked.dll").exists())
+
+            # GMS loose keeps real runner + other exes, skips companion *Srv.exe worm and AV-blocked aux
+            self.assertTrue((out_gms / "MyGame.exe").is_file())
+            self.assertTrue((out_gms / "OtherHelper.exe").is_file())
+            self.assertTrue((out_gms / "bgm.ogg").is_file())
+            self.assertFalse((out_gms / "MyGameSrv.exe").exists())
+            self.assertFalse((out_gms / "blocked.dll").exists())
+
+
 

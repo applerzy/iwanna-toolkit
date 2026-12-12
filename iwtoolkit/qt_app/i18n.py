@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-APP_VERSION = "v1.0.0"
+APP_VERSION = "v1.0.1"
 
 LANGUAGES: tuple[tuple[str, str], ...] = (
     ("zh", "中文"),
