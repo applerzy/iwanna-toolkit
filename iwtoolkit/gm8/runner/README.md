@@ -1,14 +1,22 @@
-# OpenGMK 完整回档运行器
+# OpenGMK Full Save-State Runner
 
-基于 OpenGMK `9e4282e6d19f4dd00961811840ddc3e11da6dd5a`。从干净的同版本源码应用本目录的 `practice.patch`，然后在 MSVC x64 开发命令行运行以下命令。
+`i wanna toolkit` bundles a modified build of **OpenGMK / gm8emulator** (GPL-2.0, based on commit `9e4282e6d19f4dd00961811840ddc3e11da6dd5a`) to provide full-frame save-states, cold-boot slot loading, Windows WASAPI audio, built-in MIDI/WMA & tracker audio emulation, and GM8.2 extension support for GM8 games.
 
-~~~powershell
-git apply '<本目录>/practice.patch'
+The complete modified Rust source code is included in `third_party/opengmk/` in this repository.
+
+## Building From Source (Windows x64)
+
+Prerequisites: Rust (`stable-x86_64-pc-windows-msvc`), Visual Studio C++ Build Tools (x64), and CMake.
+
+```powershell
+cd third_party\opengmk
 $env:CMAKE_GENERATOR = 'NMake Makefiles'
-$env:CARGO_PROFILE_DEV_OPT_LEVEL = '2'
-cargo +stable build --locked -p gm8emulator
-~~~
+cargo build --release --locked -p gm8emulator
+Copy-Item target\release\gm8emulator.exe ..\..\iwtoolkit\gm8\runner\gm8emulator.exe -Force
+```
 
-构建需要 Rust stable、MSVC x64 和 CMake。本次使用 Rust 1.100.1。将 `target/debug/gm8emulator.exe` 复制到本目录。PyInstaller 发行包按根目录交接文档将运行器放进 `iwtoolkit/gm8/runner`。OpenGMK 的许可证见同目录 `LICENCE.md`。
+## Notes
 
-完整槽位由 `iw_sl/sN.bin`、可编辑名称和房间元信息 `sN.txt`、预览 `sN.png` 组成。快照头包含版本和原游戏 SHA-256。桌面端通过原有的 `cmd.txt` 和 `state.txt` 协议联动。冷启动由运行器在首个房间事件之前恢复。原版运行器继续使用原有的输出和槽位目录。
+- Save-state slots are stored under `<output>/iw_sl/` as `sN.bin` (full state with header version & source SHA-256), `sN.txt` (slot metadata/label), and `sN.png` (preview thumbnail).
+- The desktop GUI communicates with the runner via `iw_sl/cmd.txt` and `iw_sl/state.txt`.
+- License: GNU General Public License v2.0 — see `LICENCE.md` in this directory and the root `LICENSE`.

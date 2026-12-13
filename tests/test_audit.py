@@ -2,6 +2,7 @@
 from dataclasses import asdict
 from pathlib import Path
 import json
+import os
 import random
 import struct
 import zlib
@@ -19,10 +20,11 @@ from iwtoolkit.gms.decompiler import Code, instructions
 from iwtoolkit.gms.patcher import isolated_save_name, native_hotkey_gates
 from iwtoolkit.heuristics import analyze, native_runner_dlls
 from iwtoolkit.models import (
-    Action, Event, FormatError, GameObject, GameSource, Project, ROOT, Script, pack, pascal, workspace_temp,
+    Action, Event, FormatError, GameObject, GameSource, Project, Script, pack, pascal, u32, workspace_temp,
 )
 from iwtoolkit.web.server import ProjectEntry
 from tests.gml_static import Machine
+from test_core import MIGICAN, PAYMENT, SAMPLES, requires_samples
 
 
 class SnippetBehavior(unittest.TestCase):
@@ -1204,6 +1206,40 @@ class NativeRunnerSafety(unittest.TestCase):
         self.assertEqual(native_runner_dlls(("gm82dx8.dll",), project=project), ())
 
 
+def verify_gm8_streams(exe, plain, ctx, project):
+    if ctx.xor_offset:
+        outer = bytearray(exe)
+        if ctx.antidec:
+            crypto.antidec_transform(outer, ctx.antidec)
+        key_pos = ctx.header_offset - 28
+        offset, seeds, _ = crypto.xor_parameters(outer, key_pos, False)
+        crypto.xor_transform(outer, offset, seeds, ctx.multipliers)
+        assert (zlib.crc32(memoryview(outer)[key_pos + 12:]) ^ crypto.MASK) == seeds[0], "runner CRC32"
+
+    settings = ctx.header_offset
+    dll_name = settings + 4 + u32(plain, settings)
+    dll = dll_name + 4 + u32(plain, dll_name)
+    asset_groups = project.metadata["groups"]
+    # Walk back from Help through empty group headers. The two last-ID
+    # fields sit between the rooms and included-files groups.
+    help_start = 4  # Help version field
+    for name, spans in reversed(list(asset_groups.items())):
+        if spans:
+            help_start += spans[-1][1]
+            break
+        help_start += 16 if name == "included_files" else 8
+    groups = {**asset_groups, "triggers": project.metadata["triggers"],
+              "settings": [(settings, dll_name)],
+              "help": [(help_start, help_start + 4 + u32(plain, help_start))]}
+    if u32(plain, dll):
+        groups["dll"] = [(dll, dll + 4 + u32(plain, dll))]
+    for name, spans in groups.items():
+        for index, (start, end) in enumerate(spans):
+            stream = zlib.decompressobj()
+            stream.decompress(memoryview(plain)[start + 4:end])
+            assert stream.eof and not stream.unused_data, (name, index, "incomplete zlib stream or trailing bytes")
+
+
 class FastCrypto(unittest.TestCase):
     def test_gm81_overlay_skips_invalid_magic_and_decodes_settings_header(self):
         overlay = 2_500_000
@@ -1248,8 +1284,6 @@ class FastCrypto(unittest.TestCase):
         self.assertEqual(decoded[length_offset + 4:], b"assets")
 
     def test_protected_patches_match_runner_crc_and_alignment(self):
-        from tests.verify_real_library import verify_gm8_streams
-
         settings = [0] * 32
         settings[16] = settings[18] = settings[19] = 1
         step = patcher.code_action("x = x;").replace(patcher.MARKER, b"// untouched\n", 1)
@@ -1379,8 +1413,9 @@ class FastCrypto(unittest.TestCase):
 
 
 class LazyAndCached(unittest.TestCase):
+    @requires_samples(PAYMENT)
     def test_lazy_matches_full_and_cached_patch_keeps_original(self):
-        path = ROOT / "_samples/I wanna be the Payment.exe"
+        path = SAMPLES / PAYMENT
         source = detect(path)
         raw = path.read_bytes()
         full, _, _ = read_game(raw, source)
@@ -1404,8 +1439,9 @@ class LazyAndCached(unittest.TestCase):
         for expected, actual in zip(full.rooms, lazy.rooms):
             self.assertEqual(expected.tiles, list(actual.tiles))
 
+    @requires_samples(PAYMENT)
     def test_entry_patch_reuses_parse_and_rejects_changed_source(self):
-        source = detect(ROOT / "_samples/I wanna be the Payment.exe")
+        source = detect(SAMPLES / PAYMENT)
         entry = ProjectEntry(source)
         with workspace_temp() as tmp, patch("iwtoolkit.gm8.patcher.read_game", side_effect=AssertionError("reparsed")):
             entry.patch_game(Path(tmp) / "patched", CheatConfig(), False)
@@ -1413,9 +1449,10 @@ class LazyAndCached(unittest.TestCase):
                 with self.assertRaisesRegex(FormatError, "文件已变化"):
                     entry.patch_game(Path(tmp) / "stale", CheatConfig(), False)
 
+    @requires_samples(MIGICAN)
     def test_migican_native_f2_and_f4_are_untouched(self):
         from iwtoolkit.heuristics import event_code
-        source = detect(ROOT / "_samples/I wanna be the Migican on paper ver1.1.exe")
+        source = detect(SAMPLES / MIGICAN)
         changed = patcher.patch_data(source.path.read_bytes(), source, CheatConfig())
         project, _, _ = read_game(changed, source, lazy=True)
         world = next(obj for obj in project.objects if obj.name == "world")
@@ -1511,9 +1548,8 @@ class RedTeamFixes(unittest.TestCase):
     def test_p1_01_alternate_players_and_multiplayer_slot_restore(self):
         from iwtoolkit.cheats import CheatConfig, slot_step, init_state, restore_player
         from iwtoolkit.heuristics import analyze, event_code
-        emp_env = os.environ.get("IWTOOLKIT_SAMPLE_GM8_MULTIPLAYER", "")
-        emp = Path(emp_env) if emp_env else Path()
-        if emp_env and emp.is_file():
+        emp = Path(os.environ.get("IW_EMPEROR_EXE", ""))
+        if emp.is_file():
             src = detect(emp)
             raw = emp.read_bytes()
             patched = patcher.patch_data(raw, src, CheatConfig(rapid_fire=True))
@@ -1581,9 +1617,8 @@ class RedTeamFixes(unittest.TestCase):
         self.assertEqual(simulate_collision(), "blocked_before_destroy")
 
         # 2. Verify Marathon oVPlayer collision is guarded in patched FORM
-        mar_env = os.environ.get("IWTOOLKIT_SAMPLE_GMS_ALT_PLAYER", "")
-        mar = Path(mar_env) if mar_env else Path()
-        if mar_env and mar.is_file():
+        mar = Path(os.environ.get("IW_MARATHON_EXE", ""))
+        if mar.is_file():
             src = detect(mar)
             form_data = load_form(src)
             proj0, _ = read_gms(form_data, src)
@@ -1627,6 +1662,7 @@ class RedTeamFixes(unittest.TestCase):
         tl_only = gm8_boot_warp(CheatConfig(start_tl_pos=34), 1)
         self.assertIn("global.__iw_boot_tl = 34;", tl_only)
 
+    @requires_samples(MIGICAN)
     def test_p2_02_rapid_fire_shotbutton_frozen_and_migican_script(self):
         from iwtoolkit.cheats import CheatConfig, init_state, player_step
         # 1. shotbutton + frozen guard
@@ -1646,7 +1682,7 @@ class RedTeamFixes(unittest.TestCase):
         self.assertGreaterEqual(m.values["shots"], 2)
 
         # 2. Migican patched playerShoot actually fires on held Z via __iw_rf_fire
-        src = detect(ROOT / "_samples/I wanna be the Migican on paper ver1.1.exe")
+        src = detect(SAMPLES / MIGICAN)
         patched = patcher.patch_data(src.path.read_bytes(), src, CheatConfig(rapid_fire=True))
         proj, _, _ = read_game(patched, src, lazy=True)
         shoot = next(s for s in proj.scripts if s.name == "playerShoot")
@@ -1661,8 +1697,8 @@ class RedTeamFixes(unittest.TestCase):
         self.assertIn("End", keys)
         self.assertNotIn("F2", keys)
 
+    @requires_samples(PAYMENT, MIGICAN)
     def test_p1_04_p1_05_p2_01_p2_03_qt_offscreen_guards(self):
-        import os
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication
         from iwtoolkit.qt_app.trainer_window import TrainerWindow
@@ -1670,8 +1706,8 @@ class RedTeamFixes(unittest.TestCase):
         from iwtoolkit.qt_app.saves_window import SavesWindow
 
         app = QApplication.instance() or QApplication([])
-        pay = ProjectEntry(detect(ROOT / "_samples/I wanna be the Payment.exe"))
-        mig = ProjectEntry(detect(ROOT / "_samples/I wanna be the Migican on paper ver1.1.exe"))
+        pay = ProjectEntry(detect(SAMPLES / PAYMENT))
+        mig = ProjectEntry(detect(SAMPLES / MIGICAN))
 
         win = TrainerWindow()
         win._on_loaded(pay, pay.metadata())
@@ -1719,8 +1755,8 @@ class RedTeamFixes(unittest.TestCase):
         insp.close()
         app.processEvents()
 
+    @requires_samples(PAYMENT)
     def test_f7_has_no_ingame_screen_save_and_external_watcher_captures(self):
-        import os
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication
         from iwtoolkit.cheats import CheatConfig, slot_step
@@ -1734,7 +1770,7 @@ class RedTeamFixes(unittest.TestCase):
 
         # 2. External watcher in TrainerWindow detects F7 s1.txt write and triggers capture_game_screenshot
         app = QApplication.instance() or QApplication([])
-        pay = ProjectEntry(detect(ROOT / "_samples/I wanna be the Payment.exe"))
+        pay = ProjectEntry(detect(SAMPLES / PAYMENT))
         win = TrainerWindow()
         win._on_loaded(pay, pay.metadata())
         # This fixture simulates the original runner's live protocol.
@@ -1757,8 +1793,8 @@ class RedTeamFixes(unittest.TestCase):
         win.close()
         app.processEvents()
 
+    @requires_samples(PAYMENT)
     def test_thprac_live_bidirectional_cmd_and_state_sync(self):
-        import os
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication
         from iwtoolkit.cheats import CheatConfig, init_state, live_sync_cmd, live_sync_state
@@ -1817,7 +1853,7 @@ class RedTeamFixes(unittest.TestCase):
 
         # 2. Qt TrainerWindow side: reading state.txt updates all switches live, and toggling a switch writes cmd.txt!
         app = QApplication.instance() or QApplication([])
-        pay = ProjectEntry(detect(ROOT / "_samples/I wanna be the Payment.exe"))
+        pay = ProjectEntry(detect(SAMPLES / PAYMENT))
         win = TrainerWindow()
         win._on_loaded(pay, pay.metadata())
         # This fixture simulates the original runner's live protocol.
@@ -1988,7 +2024,9 @@ class RedTeamFixes(unittest.TestCase):
                 self.assertEqual(refs["yflag"].variable_id, counts[1])
                 self.assertEqual(refs["__iw_test"].variable_id, 10 if bc == 15 else 11)
 
-    def test_trainer_window_auto_selects_native_runner_for_core_dll_games(self):
+    @patch("iwtoolkit.qt_app.trainer_window.opengmk.runner_path")
+    def test_trainer_window_auto_selects_native_runner_for_core_dll_games(self, runner_path):
+        runner_path.return_value.is_file.return_value = True
         from PySide6.QtWidgets import QApplication
         from iwtoolkit.qt_app.trainer_window import TrainerWindow
 

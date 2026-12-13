@@ -21,7 +21,7 @@ from iwtoolkit.heuristics import event_code
 from iwtoolkit.models import ROOT, workspace_temp
 from iwtoolkit.web.server import WorkbenchServer
 
-from test_core import COINSTACK, KAMILIA, MIGICAN, SAMPLES, sample_hashes
+from test_core import COINSTACK, KAMILIA, MIGICAN, SAMPLES, sample_hashes, requires_samples
 
 
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -88,6 +88,7 @@ class WorkbenchHTTP(unittest.TestCase):
                     result = self.request("/api/load", body={"path": str(archive)})
                     self.assertEqual(result["status"], "检测到压缩包文件，请先解压后再选择其中的游戏目录或主程序。")
 
+    @requires_samples(MIGICAN, COINSTACK, KAMILIA)
     def test_static_config_and_directory_browse(self):
         self.assertIn("I Wanna 终极修改器".encode(), self.request("/"))
         self.assertIn(b"paintMap", self.request("/static/app.js"))
@@ -112,6 +113,7 @@ class WorkbenchHTTP(unittest.TestCase):
             inner = self.request("/api/browse", params={"dir": str(path)})
             self.assertEqual([game["name"] for game in inner["games"]], ["data.win"])
 
+    @requires_samples(MIGICAN)
     def test_gm8_room_images_objects_and_search(self):
         game = self.load(MIGICAN)
         self.assertEqual(game["engine"], "gm80")
@@ -159,6 +161,7 @@ class WorkbenchHTTP(unittest.TestCase):
         self.assertTrue(any(hit["type"] == "instance" and hit["instance_id"] == with_creation["id"]
                             for hit in instance_hits))
 
+    @requires_samples(MIGICAN)
     def test_gm8_overrides_patch_export_and_protected_output(self):
         game = self.load(MIGICAN)
         player = next(obj for obj in game["objects"] if obj["name"] == "player")
@@ -207,6 +210,7 @@ class WorkbenchHTTP(unittest.TestCase):
                                            "config": {"player_override": "missing"}}, status=422)
             self.assertFalse((root / "bad").exists())
 
+    @requires_samples(COINSTACK)
     def test_gms_cab_vm_patch_runner_and_gmx_export(self):
         game = self.load(COINSTACK)
         self.assertEqual(game["engine"], "gms_cab_sfx")
@@ -237,6 +241,7 @@ class WorkbenchHTTP(unittest.TestCase):
             self.assertTrue(exported["output_path"].endswith(".project.gmx"))
             self.assertEqual(ET.parse(exported["output_path"]).getroot().tag, "assets")
 
+    @requires_samples(KAMILIA)
     def test_yyc_resources_and_export(self):
         game = self.load(KAMILIA)
         self.assertEqual(game["engine"], "gms_embedded")
@@ -257,6 +262,7 @@ class WorkbenchHTTP(unittest.TestCase):
             self.assertTrue(index["yyc"])
             self.assertEqual(exported["stats"]["objects"], len(index["objects"]))
 
+    @requires_samples(MIGICAN)
     def test_unsupported_invalid_paths_and_open_folder(self):
         with workspace_temp() as temp:
             root = Path(temp)
@@ -283,6 +289,7 @@ class WorkbenchHTTP(unittest.TestCase):
                 self.assertEqual(self.request("/api/open-folder", body={"path": temp})["path"], temp)
                 open_folder.assert_called_once_with(temp, "explore")
 
+    @requires_samples(MIGICAN)
     def test_cache_refreshes_when_selected_file_changes(self):
         with workspace_temp() as temp:
             root = Path(temp)

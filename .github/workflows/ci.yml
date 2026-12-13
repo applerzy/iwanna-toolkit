@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Python Unit Tests & C Extension
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip -r requirements.txt setuptools
+      - name: Build optional _crypto C extension
+        run: |
+          python setup.py build_ext --inplace
+          python -c "from iwtoolkit.gm8 import _crypto; print('crypto ext ok:', _crypto.__file__)"
+      - name: Run public unit tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -B -m unittest discover -s tests -v
+
+  build-windows:
+    name: Windows Full Build (OpenGMK + EXE)
+    needs: test
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Install Python & packaging dependencies
+        run: python -m pip install --upgrade pip -r requirements.txt setuptools pyinstaller
+      - name: Build optional _crypto C extension
+        run: |
+          python setup.py build_ext --inplace
+          python -c "from iwtoolkit.gm8 import _crypto"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: third_party/opengmk
+      - uses: ilammy/msvc-dev-cmd@v1
+      - name: Build modified OpenGMK runner
+        working-directory: third_party/opengmk
+        env:
+          CMAKE_GENERATOR: NMake Makefiles
+        run: cargo build --release --locked -p gm8emulator
+      - name: Stage OpenGMK runner
+        run: Copy-Item third_party/opengmk/target/release/gm8emulator.exe iwtoolkit/gm8/runner/gm8emulator.exe -Force
+      - name: Package lean single-file EXE
+        run: pyinstaller --noconfirm --clean "packaging/i wanna toolkit.spec"
+      - name: Verify packaged binary
+        run: |
+          if (!(Test-Path 'dist/i wanna toolkit.exe')) { throw 'dist/i wanna toolkit.exe not found' }
+          Get-Item 'dist/i wanna toolkit.exe' | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: i-wanna-toolkit-win64
+          path: dist/i wanna toolkit.exe
+          if-no-files-found: error

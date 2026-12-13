@@ -18,7 +18,7 @@ from iwtoolkit.heuristics import Matches, analyze, event_code, safe_world_host
 from iwtoolkit.models import Action, Event, FormatError, GameObject, GameSource, Project, Script, pack, workspace_temp
 from iwtoolkit.web import server
 
-from test_core import KAMILIA, MIGICAN, SAMPLES
+from test_core import KAMILIA, MIGICAN, SAMPLES, requires_samples
 from test_gms_snapshot import empty_room_form
 
 
@@ -51,6 +51,7 @@ class SafeStartup(unittest.TestCase):
                        side_effect=lambda path: GameSource(path, "unknown" if path.stem == "Orbit" else "gm80")):
                 self.assertEqual(detect(folder).path.name, "OrbitB.exe")
 
+    @requires_samples(KAMILIA)
     def test_cab_detects_yyc_form_inside_main_executable(self):
         raw = (SAMPLES / KAMILIA).read_bytes()
         _, _, _, at = pe_sections(raw)[b".rsrc"]
@@ -85,6 +86,7 @@ class SafeStartup(unittest.TestCase):
                 gms_patch.patch_data(None, project.source, CheatConfig(), parsed=(project, form))
             rewrite.assert_not_called()
 
+    @requires_samples(MIGICAN)
     def test_capabilities_require_an_active_movement_route(self):
         project, *_ = read_gm8((SAMPLES / MIGICAN).read_bytes(), lazy=True)
         matches = analyze(project)
@@ -98,6 +100,7 @@ class SafeStartup(unittest.TestCase):
         self.assertFalse(safety["can_god"])
         self.assertTrue(safety["warnings"])
 
+    @requires_samples(MIGICAN)
     def test_obfuscated_shoot_script_detected_from_player_step(self):
         project, *_ = read_gm8((SAMPLES / MIGICAN).read_bytes(), lazy=True)
         for scr in project.scripts:
@@ -138,6 +141,7 @@ class SafeStartup(unittest.TestCase):
                 self.assertEqual(matches.shoot_scripts, [shot])
                 self.assertEqual(player_routes(project, matches, CheatConfig())[1][player.index], shot)
 
+    @requires_samples(MIGICAN)
     def test_gm8_optional_shot_is_injected_into_the_player_step(self):
         source = detect(SAMPLES / MIGICAN)
         raw = source.path.read_bytes()
@@ -166,6 +170,7 @@ class SafeStartup(unittest.TestCase):
         project = Project(GameSource(Path("synthetic.exe"), "gm81"), "", "", scripts=[skill], objects=[player])
         self.assertEqual(analyze(project).shoot_scripts, [])
 
+    @requires_samples(MIGICAN)
     def test_killer_subclass_boss_named_kid_is_not_tagged_as_player(self):
         project, *_ = read_gm8((SAMPLES / MIGICAN).read_bytes(), lazy=True)
         killer = next(o for o in project.objects if "killer" in o.name.casefold())
@@ -179,6 +184,7 @@ class SafeStartup(unittest.TestCase):
         self.assertNotIn(fake_boss, matches.player_objects)
         self.assertIn("killer", fake_boss.tags)
 
+    @requires_samples(MIGICAN)
     def test_gm8_overlay_follows_view_and_world_keeps_it_active(self):
         source = detect(SAMPLES / MIGICAN)
         raw = source.path.read_bytes()
@@ -203,6 +209,7 @@ class SafeStartup(unittest.TestCase):
         matches.world_objects.pop()
         self.assertIsNone(safe_world_host(project, matches))
 
+    @requires_samples(MIGICAN)
     def test_gm8_minimal_preserves_all_game_object_and_script_bytes(self):
         source = detect(SAMPLES / MIGICAN)
         raw = source.path.read_bytes()
@@ -231,6 +238,7 @@ class SafeStartup(unittest.TestCase):
         self.assertNotIn("room_goto(", code)
         self.assertNotIn("global.__iw_god = !", code)
 
+    @requires_samples(MIGICAN)
     def test_gm8_selected_save_script_is_called_by_index(self):
         source = detect(SAMPLES / MIGICAN)
         raw = source.path.read_bytes()
@@ -292,6 +300,7 @@ class SafeStartup(unittest.TestCase):
             self.assertFalse((out2 / "iw_sl/s1.txt").exists())
             self.assertEqual(legacy_file.read_text(encoding="ascii"), contents)
 
+    @requires_samples(MIGICAN)
     def test_gm8_deactivate_region_reactivates_overlay_and_follows_view(self):
         source = detect(SAMPLES / MIGICAN)
         raw = source.path.read_bytes()

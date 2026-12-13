@@ -12,7 +12,6 @@ from iwtoolkit.gms.patcher import native_warp_save_map
 from iwtoolkit.heuristics import Matches, analyze, reliable_player_steps
 from iwtoolkit.models import Action, Event, GameObject, Instance, Room, Script, pack, pascal
 from tests.gml_static import Machine
-from work.deep_qa.library import select_rooms
 
 
 class ReleaseRegressions(unittest.TestCase):
@@ -28,6 +27,10 @@ class ReleaseRegressions(unittest.TestCase):
         self.assertFalse(_called_functions("unrelated(); // update_activation()") & deactivating)
 
     def test_qa_selects_template_rooms_only_when_no_gameplay_room_is_available(self):
+        if not (Path(__file__).resolve().parents[1] / "work/deep_qa").is_dir():
+            self.skipTest("internal deep_qa module not present")
+        from work.deep_qa.library import select_rooms
+
         def room(index, name):
             return Room(index, name, "", 320, 240, 60, False, 0,
                         instances=[Instance(64, 64, 0, 100000)])
@@ -46,7 +49,10 @@ class ReleaseRegressions(unittest.TestCase):
 
     def test_opengmk_path_arguments_are_decoded_from_gml_bytes(self):
         root = Path(__file__).resolve().parents[1]
-        kernel = (root / ".bgm-build/gm8emulator/src/gml/kernel.rs").read_text(encoding="utf-8")
+        opengmk = root / ".bgm-build"
+        if not opengmk.is_dir():
+            opengmk = root / "third_party/opengmk"
+        kernel = (opengmk / "gm8emulator/src/gml/kernel.rs").read_text(encoding="utf-8")
         for name in (
             "screen_save", "screen_save_part", "surface_save", "surface_save_part",
             "game_load", "game_save", "file_open_read", "file_open_write", "file_open_append",

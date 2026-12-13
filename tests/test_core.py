@@ -38,6 +38,11 @@ COINSTACK = "I wanna CoinStack 1000.exe"
 KAMILIA = "I wanna Kill The Kamilia 2 Remake.exe"
 
 
+def requires_samples(*names):
+    return unittest.skipUnless(all((SAMPLES / name).is_file() for name in names),
+                               "local game sample not available")
+
+
 def sample_hashes():
     return {p.relative_to(SAMPLES): sha256(p.read_bytes()).hexdigest()
             for p in SAMPLES.rglob("*") if p.is_file()}
@@ -323,6 +328,7 @@ class PatchFormats(unittest.TestCase):
         self.assertEqual(action.arguments, ["// iwtoolkit\niw_test = 1;"] + ["0"] * 7)
         self.assertEqual(raw[-39:], pascal(b"0") * 7 + pack(0))
 
+    @requires_samples(PAYMENT)
     def test_gm8_restart_markers_in_native_scripts_and_events(self):
         source = detect(SAMPLES / PAYMENT)
         raw = source.path.read_bytes()
@@ -616,15 +622,19 @@ class RealGames(unittest.TestCase):
             self.assertTrue(any((file.parent / "sprites").glob("*.png")))
             self.assertEqual(len(list((file.parent / "rooms").glob("*.json"))), len(project.rooms))
 
+    @requires_samples(MIGICAN, PAYMENT)
     def test_migican(self):
         self.check_gm8(MIGICAN)
 
+    @requires_samples(PAYMENT)
     def test_payment(self):
         self.check_gm8(PAYMENT)
 
+    @requires_samples(CLASSIC, PAYMENT)
     def test_classic_upx_antidec(self):
         self.check_gm8(CLASSIC, upx=True)
 
+    @requires_samples(COINSTACK)
     def test_coinstack_cab_vm(self):
         path = SAMPLES / COINSTACK
         source = detect(path)
@@ -753,6 +763,7 @@ class RealGames(unittest.TestCase):
             with Image.open(png) as image:
                 image.verify()
 
+    @requires_samples(KAMILIA)
     def test_kamilia_embedded_yyc(self):
         path = SAMPLES / KAMILIA
         source = detect(path)

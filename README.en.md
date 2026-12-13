@@ -4,34 +4,48 @@
   <a href="README.md">简体中文</a> · <strong>English</strong> · <a href="README.ja.md">日本語</a>
 </p>
 
-A **zero per-game hardcoding**, general-purpose practice, full save-state (MAME-style), room inspection, and game-library tool for *I Wanna* fangames (Windows 10 / 11 64-bit, live Simplified Chinese / English / Japanese UI switching).
+<p align="center">
+  <a href="https://github.com/applerzy/iwanna-toolkit/releases/latest">Download Latest</a> ·
+  <a href="COMPATIBILITY.md">Compatibility Report</a> ·
+  <a href="UserGuide_EN.txt">User Guide</a> ·
+  <a href="https://github.com/applerzy/iwanna-toolkit/issues">Report Issue</a>
+</p>
 
-> **Download**: Grab the portable single-file `i wanna toolkit.exe` (~30 MB, no installation required) from **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)**.
+A **zero per-game hardcoding**, general-purpose practice, MAME-style full save-state, room viewer, and game-library tool for *I Wanna* fangames (Windows 10 / 11 64-bit, live Simplified Chinese / English / Japanese UI switching).
+
+> **Portable Download**: Grab the standalone `i wanna toolkit.exe` (~30 MB, no installation required) or the `.zip` bundle with trilingual guides from **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)**.
 
 ---
 
 ## Key Features
 
-- **Universal Pause & Full Save-States (GM8 / GM8.2 / GMS 1.4 & 2.0)**
-  - `P` Global pause / resume: freezes visuals, bullets, timers, and music together.
-  - `F7` / `F8` / `Shift+F8`: save complete runtime state (phases, bullets, velocity, timers, and audio position), reload with original RNG or re-rolled RNG, manage 50 screenshot slots, and cold-boot directly into any saved slot.
+- **Full-Frame Save-States & Cross-Process Cold-Boot Loading**
+  - `P` freezes and resumes visuals, bullets, timers, and background music together.
+  - `F7` saves full runtime state; `F8` reloads with original RNG; `Shift+F8` reloads and re-rolls subsequent RNG.
+  - Manage up to **50 screenshot-backed slots**, and cold-boot directly into any saved slot even after closing and restarting the game.
 - **Complete Practice Assist Suite**
-  - Live toggles: God Mode / limited-hit shield, hit counter, infinite jump, hold-to-rapid-fire, mouse teleport, hidden spike / fake wall reveal, speed control, ±5s timeline seek, room switching, and speedrun splits.
+  - Live toggles: God Mode / limited-hit shield, hit counter, infinite jump, hold-to-rapid-fire, mouse teleport, hidden spike & fake wall reveal, speed control, ±5s timeline seek, room switching, and speedrun splits.
   - Key customization: extra bindings, 1px nudge (`A`/`D`), 1-key JC / BH, and custom pause key.
 - **Room Viewer & Direct Room Warp**
-  - Browse room maps, objects, scripts, and timelines visually; warp straight into any room or export assets.
-- **Built-in "Game Library"**
-  - Browse **Fangame Archive** and **Delicious Fruit**, filter by rating/difficulty/year/tags, read community reviews, accelerate downloads with multi-threaded HTTP Range requests, safely extract archives, and load games in one click.
-- **Safe Isolation by Design**
-  - Runs patched copies in a local `output/` directory with isolated save/registry storage—never touches original executables or real saves. Includes built-in GitHub Release update checks.
+  - Browse room maps, objects, scripts, and timelines visually; warp directly into any room to practice or export sprites and audio.
+- **Built-in Game Library**
+  - Switch between **Fangame Archive** and **Delicious Fruit**, filter by rating/difficulty/year/tags, read community reviews, accelerate downloads with multi-threaded HTTP Range requests, safely extract archives, and load into practice in one click.
+- **Safe Isolation & Update Checks**
+  - Runs patched copies and practice saves in isolated directories without modifying original executables or real saves. Includes built-in GitHub Releases update checking.
 
 ---
 
-## Stance Before Use
+## Compatibility Overview
 
-- **Personal practice & research only**: Do not pass off footage using god mode, assists, speed changes, or save-states as legitimate clears, deathless runs, or first clears (a practice watermark is shown in the bottom-right corner).
-- **Respect creators**: Bypassing packers/protections is not encouraged. Do not copy, redistribute, or spoil maps, scripts, or assets viewed in the inspector.
-- **Keep backups**: Although original files and real saves are isolated by design, backing up important saves is always good practice.
+Verified across 1,086 real-process automated runs from three fangame libraries—see **[COMPATIBILITY.md](COMPATIBILITY.md)** for detailed metrics and boundaries:
+
+| Engine / Runtime | Room Viewer & Export | Practice Assists | Full Save-State / Cold-Boot |
+| --- | :---: | :---: | :---: |
+| **GM8.0 / GM8.1** | Supported | Supported | Supported (bundled modified OpenGMK) |
+| **GM8.2 (Renex)** | Supported | Supported | Most supported (physics/custom shaders auto-route to native runner) |
+| **GMS 1.4 / 2.0 (VM)** | Supported | Supported | Supported (with dynamic DS tracking & Win11 stutter fix) |
+| **GMS 2.3+ (ACRV) / YYC** | Supported | Not yet | Not yet |
+| **Non-GameMaker Engines** | Auto-detected | Unsupported | Unsupported |
 
 ---
 
@@ -55,31 +69,41 @@ See [UserGuide_EN.txt](UserGuide_EN.txt) ([简体中文](使用说明.txt) / [�
 
 ---
 
-## Building From Source
+## Stance Before Use
+
+- **Personal practice & research only**: Do not pass off footage using god mode, assists, speed changes, or save-states as legitimate clears, deathless runs, or first clears (a practice watermark is displayed in the bottom-right corner).
+- **Respect creators**: Bypassing packers or anti-decompilation protections is not encouraged. Do not copy, redistribute, or spoil maps, scripts, or assets viewed in the inspector.
+- **Keep backups**: Although original files and real saves are isolated by design, keeping regular backups of important saves is always recommended.
+
+---
+
+## Building & Testing From Source
 
 ### Prerequisites
-- Python 3.12+ (Windows 64-bit)
-- Rust (`stable-x86_64-pc-windows-msvc`) + Visual Studio C++ Build Tools + CMake (needed only to compile the bundled OpenGMK runner)
+- Windows 10 / 11 64-bit, Python 3.12+
+- Only if compiling the bundled OpenGMK runner: Rust (`stable-x86_64-pc-windows-msvc`), Visual Studio C++ Build Tools (x64), and CMake
 
-### Setup & Build
+### Setup, Test & Build
+
 ```powershell
-# 1. Python dependencies & optional C accelerator
-pip install -r requirements.txt
+# 1. Install dependencies & build optional C accelerator
+pip install -r requirements.txt setuptools
 python setup.py build_ext --inplace
 
-# 2. Build modified OpenGMK runner (GM8 full save-state engine)
+# 2. Run public unit tests (tests requiring local game samples skip automatically)
+$env:QT_QPA_PLATFORM = "offscreen"
+python -B -m unittest discover -s tests -v
+Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
+
+# 3. Build modified OpenGMK runner (for GM8 full save-states)
 cd third_party\opengmk
-cargo build --release -p gm8emulator
+$env:CMAKE_GENERATOR = "NMake Makefiles"
+cargo build --release --locked -p gm8emulator
 Copy-Item target\release\gm8emulator.exe ..\..\iwtoolkit\gm8\runner\gm8emulator.exe -Force
 cd ..\..
 
-# 3. Launch GUI / Run unit tests
+# 4. Launch GUI or package lean single-file EXE (requires pyinstaller)
 python -m iwtoolkit.qt_app.main
-
-$env:QT_QPA_PLATFORM = "offscreen"
-python -B -m unittest discover -s tests -q
-
-# 4. Build lean single-file EXE (requires pyinstaller)
 pyinstaller --noconfirm --clean "packaging\i wanna toolkit.spec"
 ```
 
@@ -89,5 +113,5 @@ pyinstaller --noconfirm --clean "packaging\i wanna toolkit.spec"
 
 Released under the **GNU General Public License v2.0 (GPL-2.0)** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-- Special thanks to **OpenGMK / gm8emulator** (full modified source included in `third_party/opengmk/`).
-- Bug reports and feature suggestions are welcome via [GitHub Issues](https://github.com/applerzy/iwanna-toolkit/issues).
+- Special thanks to **OpenGMK / gm8emulator** (full modified Rust source included in `third_party/opengmk/`).
+- Bug reports and compatibility feedback are welcome via [GitHub Issues](https://github.com/applerzy/iwanna-toolkit/issues) (please include the game title, version, room name, and error screenshot).

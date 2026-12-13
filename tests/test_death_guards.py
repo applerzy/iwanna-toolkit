@@ -484,6 +484,8 @@ class PlayerShieldRefill(unittest.TestCase):
 class DeepQaWindowRace(unittest.TestCase):
     def test_invalid_window_clears_handle_and_blocks_input_stage(self):
         qa_path = Path(__file__).resolve().parents[1] / "work" / "deep_qa"
+        if not qa_path.is_dir():
+            self.skipTest("internal deep_qa module not present")
         with patch.object(sys, "path", [str(qa_path), *sys.path]):
             import isolated
             import play
