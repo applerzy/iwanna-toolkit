@@ -88,23 +88,23 @@ def _parse_opt_int(edit: QLineEdit) -> int | None:
 def _rating_colors(rating: float | None) -> tuple[str, str, str]:
     """Return (bg, fg, border) for a 0..10 rating badge."""
     if rating is None:
-        return ("#232534", "#7a829e", "#363a4f")
+        return ("#f3efe8", "#8c847a", "#dfd8cc")
     if rating >= 8.0:
-        return ("#173a2d", "#58e89e", "#2b7a57")
+        return ("#ebf5ee", "#2f7d4b", "#b8ddc4")
     if rating >= 6.0:
-        return ("#3c3218", "#f6c14a", "#8c6d24")
-    return ("#2e2736", "#c4a8d9", "#5c4a6e")
+        return ("#faf2e4", "#9e5c10", "#e4c796")
+    return ("#f3eef8", "#6f4e8c", "#d6c5e6")
 
 
 def _diff_colors(diff: float | None) -> tuple[str, str, str]:
     """Return (bg, fg, border) for a 0..100 difficulty badge."""
     if diff is None:
-        return ("#232534", "#7a829e", "#363a4f")
+        return ("#f3efe8", "#8c847a", "#dfd8cc")
     if diff >= 70.0:
-        return ("#451a27", "#ff7a92", "#9e2b47")
+        return ("#faecef", "#b5283d", "#e4b6be")
     if diff >= 35.0:
-        return ("#3f2f16", "#f6c14a", "#946a22")
-    return ("#16373c", "#6df2e6", "#2c747a")
+        return ("#faf2e4", "#9e5c10", "#e4c796")
+    return ("#edf4f7", "#2e6d7d", "#bfd9e0")
 
 
 def _pill_style(bg: str, fg: str, border: str, font_size: int = 10, *, mono: bool = True) -> str:
@@ -145,24 +145,24 @@ class _GameCardWidget(QWidget):
         top = QHBoxLayout()
         top.setSpacing(6)
         lbl_title = QLabel(game.title or f"#{game.game_id}")
-        lbl_title.setStyleSheet("font-size:13px; font-weight:bold; color:#f2f4fc; background:transparent;")
+        lbl_title.setStyleSheet("font-size:13px; font-weight:bold; color:#23201e; background:transparent;")
         lbl_title.setMinimumWidth(0)
         top.addWidget(lbl_title, 1)
 
         if is_local:
             loc_badge = QLabel("✓")
-            loc_badge.setStyleSheet(_pill_style("#173a2d", "#58e89e", "#2b7a57", 10))
+            loc_badge.setStyleSheet(_pill_style("#ebf5ee", "#2f7d4b", "#b8ddc4", 10))
             top.addWidget(loc_badge, 0)
 
         if game.is_direct_download:
             dl_badge = QLabel(tr("lib.badge_direct"))
-            dl_badge.setStyleSheet(_pill_style("#173a3e", "#6df2e6", "#2e8085", 10, mono=False))
+            dl_badge.setStyleSheet(_pill_style("#edf4f7", "#2e6d7d", "#bfd9e0", 10, mono=False))
         elif game.download_url:
             dl_badge = QLabel(tr("lib.badge_web"))
-            dl_badge.setStyleSheet(_pill_style("#262838", "#9ea6c4", "#444861", 10, mono=False))
+            dl_badge.setStyleSheet(_pill_style("#f3efe8", "#6d655d", "#dfd8cc", 10, mono=False))
         else:
             dl_badge = QLabel(tr("lib.badge_nolink"))
-            dl_badge.setStyleSheet(_pill_style("#21222e", "#69708c", "#34374a", 10, mono=False))
+            dl_badge.setStyleSheet(_pill_style("#f6f2eb", "#9c9389", "#e6dfd4", 10, mono=False))
         top.addWidget(dl_badge, 0)
         lay.addLayout(top)
 
@@ -177,7 +177,7 @@ class _GameCardWidget(QWidget):
         if game.file_size > 0:
             meta_parts.append(_fmt_bytes(game.file_size))
         lbl_meta = QLabel(" · ".join(meta_parts))
-        lbl_meta.setStyleSheet("font-size:11px; color:#929ab8; background:transparent;")
+        lbl_meta.setStyleSheet("font-size:11px; color:#857c72; background:transparent;")
         lbl_meta.setMinimumWidth(0)
         bot.addWidget(lbl_meta, 1)
 
@@ -209,12 +209,12 @@ class _ReviewCardWidget(QFrame):
         top = QHBoxLayout()
         top.setSpacing(5)
         lbl_author = QLabel(review.author)
-        lbl_author.setStyleSheet("font-size:11.5px; font-weight:bold; color:#e6e8f2; background:transparent;")
+        lbl_author.setStyleSheet("font-size:11.5px; font-weight:bold; color:#23201e; background:transparent;")
         top.addWidget(lbl_author)
 
         if review.date_created:
             lbl_date = QLabel(review.date_created)
-            lbl_date.setStyleSheet("font-family:Consolas,monospace; font-size:10px; color:#7c84a1; background:transparent;")
+            lbl_date.setStyleSheet("font-family:Consolas,monospace; font-size:10px; color:#8c847a; background:transparent;")
             top.addWidget(lbl_date)
         top.addStretch(1)
 
@@ -235,19 +235,19 @@ class _ReviewCardWidget(QFrame):
         lbl_body = QLabel(text)
         lbl_body.setWordWrap(True)
         lbl_body.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        color = "#c8d0eb" if review.comment.strip() else "#6f7796"
+        color = "#3b3530" if review.comment.strip() else "#9c9389"
         lbl_body.setStyleSheet(f"font-size:11.5px; color:{color}; background:transparent;")
         lay.addWidget(lbl_body)
 
 
-def _stat_tile(title: str, value: str, fg: str = "#e6e8f2") -> tuple[QFrame, QLabel, QLabel]:
+def _stat_tile(title: str, value: str, fg: str = "#23201e") -> tuple[QFrame, QLabel, QLabel]:
     box = QFrame(objectName="slotBox")
     lay = QVBoxLayout(box)
     lay.setContentsMargins(6, 5, 6, 5)
     lay.setSpacing(2)
     lbl_k = QLabel(title)
     lbl_k.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    lbl_k.setStyleSheet("font-family:Consolas,monospace; font-size:10px; color:#8890ad; background:transparent;")
+    lbl_k.setStyleSheet("font-family:Consolas,monospace; font-size:10px; color:#8c847a; background:transparent;")
     lbl_v = QLabel(value)
     lbl_v.setAlignment(Qt.AlignmentFlag.AlignCenter)
     lbl_v.setStyleSheet(f"font-family:Consolas,monospace; font-size:15px; font-weight:bold; color:{fg}; background:transparent;")
@@ -269,9 +269,9 @@ def _num_edit(placeholder: str, width: int, *, is_float: bool = False, lo: float
     else:
         ed.setValidator(QIntValidator(int(lo), int(hi), ed))
     ed.setStyleSheet(
-        "QLineEdit { background:#12131b; color:#edf0fa; font-family:Consolas,monospace;"
-        " font-size:11px; padding:1px 4px; min-height:18px; border:1px solid #35394f; }"
-        "QLineEdit:focus { border:1px solid #4be3d6; }"
+        "QLineEdit { background:#f3efe8; color:#23201e; font-family:Consolas,monospace;"
+        " font-size:11px; padding:1px 4px; min-height:18px; border:1px solid #ded6ca; border-radius:4px; }"
+        "QLineEdit:focus { background:#ffffff; border:1px solid #c53549; }"
     )
     return ed
 
@@ -413,29 +413,29 @@ class LibraryBrowserWidget(QWidget):
         frow1 = QHBoxLayout()
         frow1.setSpacing(6)
         self.lbl_f_author = QLabel(tr("lib.filter_author"))
-        self.lbl_f_author.setStyleSheet("font-size:11px; color:#9da6c4; background:transparent;")
+        self.lbl_f_author.setStyleSheet("font-size:11px; color:#756d65; background:transparent;")
         self.ed_author = QLineEdit()
         self.ed_author.setPlaceholderText(tr("lib.filter_author_ph"))
         self.ed_author.setFixedHeight(24)
         self.ed_author.setStyleSheet(
-            "QLineEdit { background:#12131b; color:#edf0fa; font-size:11.5px; padding:1px 6px;"
-            " min-height:18px; border:1px solid #35394f; }"
-            "QLineEdit:focus { border:1px solid #4be3d6; }"
+            "QLineEdit { background:#f3efe8; color:#23201e; font-size:11.5px; padding:1px 6px;"
+            " min-height:18px; border:1px solid #ded6ca; border-radius:4px; }"
+            "QLineEdit:focus { background:#ffffff; border:1px solid #c53549; }"
         )
         self.ed_author.returnPressed.connect(self._on_search_clicked)
 
         self.lbl_f_rating = QLabel(tr("lib.filter_rating"))
-        self.lbl_f_rating.setStyleSheet("font-size:11px; color:#9da6c4; background:transparent;")
+        self.lbl_f_rating.setStyleSheet("font-size:11px; color:#756d65; background:transparent;")
         self.ed_rating_min = _num_edit("0.0", 44, is_float=True, lo=0.0, hi=10.0)
         self.ed_rating_max = _num_edit("10.0", 44, is_float=True, lo=0.0, hi=10.0)
 
         self.lbl_f_diff = QLabel(tr("lib.filter_diff"))
-        self.lbl_f_diff.setStyleSheet("font-size:11px; color:#9da6c4; background:transparent;")
+        self.lbl_f_diff.setStyleSheet("font-size:11px; color:#756d65; background:transparent;")
         self.ed_diff_min = _num_edit("0", 42, is_float=False, lo=0, hi=100)
         self.ed_diff_max = _num_edit("100", 42, is_float=False, lo=0, hi=100)
 
         self.lbl_f_year = QLabel(tr("lib.filter_year"))
-        self.lbl_f_year.setStyleSheet("font-size:11px; color:#9da6c4; background:transparent;")
+        self.lbl_f_year.setStyleSheet("font-size:11px; color:#756d65; background:transparent;")
         self.ed_year_from = _num_edit("2007", 48, is_float=False, lo=2000, hi=2035)
         self.ed_year_to = _num_edit("2026", 48, is_float=False, lo=2000, hi=2035)
 
@@ -443,7 +443,7 @@ class LibraryBrowserWidget(QWidget):
                    self.ed_year_from, self.ed_year_to):
             ed.returnPressed.connect(self._on_search_clicked)
 
-        dash_style = "font-family:Consolas,monospace; color:#6f7796; background:transparent;"
+        dash_style = "font-family:Consolas,monospace; color:#9c9389; background:transparent;"
         frow1.addWidget(self.lbl_f_author)
         frow1.addWidget(self.ed_author, 1)
         frow1.addWidget(self.lbl_f_rating)
@@ -464,14 +464,14 @@ class LibraryBrowserWidget(QWidget):
         frow2.setSpacing(8)
         if self.source == "archive":
             self.lbl_f_engine = QLabel(tr("lib.filter_engine"))
-            self.lbl_f_engine.setStyleSheet("font-size:11px; color:#9da6c4; background:transparent;")
+            self.lbl_f_engine.setStyleSheet("font-size:11px; color:#756d65; background:transparent;")
             self.cmb_engine = QComboBox()
             self.cmb_engine.setFixedWidth(155)
             self.cmb_engine.setFixedHeight(24)
             self._populate_engine_combo()
 
             self.lbl_f_exclude = QLabel(tr("lib.filter_exclude"))
-            self.lbl_f_exclude.setStyleSheet("font-size:11px; color:#9da6c4; background:transparent;")
+            self.lbl_f_exclude.setStyleSheet("font-size:11px; color:#756d65; background:transparent;")
             self.cmb_tag_not = QComboBox()
             self.cmb_tag_not.setFixedWidth(112)
             self.cmb_tag_not.setFixedHeight(24)
@@ -521,7 +521,7 @@ class LibraryBrowserWidget(QWidget):
         self.lbl_site_url = QLabel(
             "delicious-fruit.com" if self.source == "df" else "fangame-archive.com"
         )
-        self.lbl_site_url.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#6df2e6; font-weight:bold;")
+        self.lbl_site_url.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#b5283d; font-weight:bold;")
         self.btn_open_home = QPushButton(tr("lib.open_web_page"))
         self.btn_open_home.setIcon(pixel_icon("globe", 1))
         self.btn_open_home.setFixedHeight(22)
@@ -529,11 +529,11 @@ class LibraryBrowserWidget(QWidget):
         self.btn_open_home.clicked.connect(self._open_site_home)
 
         self.lbl_dl_dir_title = QLabel(tr("lib.dl_dir_label"))
-        self.lbl_dl_dir_title.setStyleSheet("font-size:11px; color:#8f96b3;")
+        self.lbl_dl_dir_title.setStyleSheet("font-size:11px; color:#857c72;")
         self.lbl_dl_dir = QLabel(_shorten_path(self._download_dir))
         self.lbl_dl_dir.setStyleSheet(
-            "font-family:Consolas,monospace; font-size:11px; color:#cbd2eb;"
-            "background:#14151d; border:1px solid #303448; padding:2px 7px;"
+            "font-family:Consolas,monospace; font-size:11px; color:#4f4842;"
+            "background:#f3efe8; border:1px solid #dfd8cc; border-radius:4px; padding:2px 7px;"
         )
         self.lbl_dl_dir.setToolTip(str(self._download_dir))
 
@@ -569,7 +569,7 @@ class LibraryBrowserWidget(QWidget):
         ll.setSpacing(5)
 
         self.lbl_list_status = QLabel("")
-        self.lbl_list_status.setStyleSheet("font-size:11.5px; color:#8f96b3; padding:0 2px;")
+        self.lbl_list_status.setStyleSheet("font-size:11.5px; color:#857c72; padding:0 2px;")
         self.lbl_list_status.hide()
         ll.addWidget(self.lbl_list_status)
 
@@ -590,7 +590,7 @@ class LibraryBrowserWidget(QWidget):
 
         self.lbl_page = QLabel("")
         self.lbl_page.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_page.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#aeb6d4;")
+        self.lbl_page.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#6d655d;")
 
         self.btn_next = QPushButton(tr("lib.next_page"))
         self.btn_next.setFixedHeight(26)
@@ -612,12 +612,12 @@ class LibraryBrowserWidget(QWidget):
 
         self.lbl_det_title = QLabel(tr("lib.select_hint"))
         self.lbl_det_title.setWordWrap(True)
-        self.lbl_det_title.setStyleSheet("font-size:15px; font-weight:bold; color:#ffffff;")
+        self.lbl_det_title.setStyleSheet("font-size:15px; font-weight:bold; color:#23201e;")
         rl.addWidget(self.lbl_det_title)
 
         self.lbl_det_sub = QLabel("")
         self.lbl_det_sub.setWordWrap(True)
-        self.lbl_det_sub.setStyleSheet("font-size:11.5px; color:#9da6c4;")
+        self.lbl_det_sub.setStyleSheet("font-size:11.5px; color:#756d65;")
         rl.addWidget(self.lbl_det_sub)
 
         # 3 Stat tiles
@@ -670,14 +670,14 @@ class LibraryBrowserWidget(QWidget):
         # Already downloaded banner (hidden unless found locally)
         self.local_box = QFrame(objectName="slotBox")
         self.local_box.setStyleSheet(
-            "QFrame#slotBox { background:#152e27; border:1px solid #2b7a57; }"
+            "QFrame#slotBox { background:#ebf5ee; border:1px solid #b8ddc4; border-radius:6px; }"
         )
         loc_l = QHBoxLayout(self.local_box)
         loc_l.setContentsMargins(8, 5, 8, 5)
         loc_l.setSpacing(6)
         self.lbl_local_ready = QLabel(tr("lib.local_ready"))
         self.lbl_local_ready.setWordWrap(True)
-        self.lbl_local_ready.setStyleSheet("font-size:11px; color:#58e89e; font-weight:bold; background:transparent;")
+        self.lbl_local_ready.setStyleSheet("font-size:11px; color:#2f7d4b; font-weight:bold; background:transparent;")
         self.btn_local_load = QPushButton(tr("lib.load_now_btn"), objectName="btnLaunch")
         self.btn_local_load.setIcon(pixel_icon("play", 1))
         self.btn_local_load.setFixedHeight(24)
@@ -696,7 +696,7 @@ class LibraryBrowserWidget(QWidget):
         ovl.addWidget(self.tags_wrap)
 
         self.lbl_detail_note = QLabel("")
-        self.lbl_detail_note.setStyleSheet("font-size:11px; color:#7c84a1;")
+        self.lbl_detail_note.setStyleSheet("font-size:11px; color:#8c847a;")
         self.lbl_detail_note.hide()
         ovl.addWidget(self.lbl_detail_note)
 
@@ -715,7 +715,7 @@ class LibraryBrowserWidget(QWidget):
         self.lbl_desc = QLabel("")
         self.lbl_desc.setWordWrap(True)
         self.lbl_desc.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.lbl_desc.setStyleSheet("font-size:11.5px; color:#b8c0da;")
+        self.lbl_desc.setStyleSheet("font-size:11.5px; color:#4f4842;")
         self.lbl_desc.hide()
         ovl.addWidget(self.lbl_desc)
         ovl.addStretch(1)
@@ -734,7 +734,7 @@ class LibraryBrowserWidget(QWidget):
         self.rev_layout.setSpacing(6)
         self.lbl_rev_status = QLabel(tr("lib.reviews_empty"))
         self.lbl_rev_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_rev_status.setStyleSheet("font-size:11.5px; color:#7c84a1; padding:18px 8px;")
+        self.lbl_rev_status.setStyleSheet("font-size:11.5px; color:#8c847a; padding:18px 8px;")
         self.rev_layout.addWidget(self.lbl_rev_status)
         self.rev_layout.addStretch(1)
         rev_scroll.setWidget(self.rev_body)
@@ -760,7 +760,7 @@ class LibraryBrowserWidget(QWidget):
 
         self.lbl_mirror_note = QLabel("")
         self.lbl_mirror_note.setWordWrap(True)
-        self.lbl_mirror_note.setStyleSheet("font-size:11px; color:#6df2e6;")
+        self.lbl_mirror_note.setStyleSheet("font-size:11px; color:#b5283d;")
         self.lbl_mirror_note.hide()
         rl.addWidget(self.lbl_mirror_note)
 
@@ -796,10 +796,10 @@ class LibraryBrowserWidget(QWidget):
         dl_top = QHBoxLayout()
         dl_top.setSpacing(8)
         self.lbl_dl_title = QLabel("")
-        self.lbl_dl_title.setStyleSheet("font-size:12px; font-weight:bold; color:#ffffff; background:transparent;")
+        self.lbl_dl_title.setStyleSheet("font-size:12px; font-weight:bold; color:#23201e; background:transparent;")
         self.lbl_dl_title.hide()
         self.lbl_dl_status = QLabel(tr("lib.dl_dock_idle"))
-        self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#9da6c4; background:transparent;")
+        self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#756d65; background:transparent;")
         self.btn_cancel_dl = QPushButton(tr("common.cancel"))
         self.btn_cancel_dl.setFixedHeight(24)
         self.btn_cancel_dl.setStyleSheet("font-size:11px; min-height:18px; padding:1px 9px;")
@@ -1287,10 +1287,10 @@ class LibraryBrowserWidget(QWidget):
             btn.setCursor(Qt.CursorShape.PointingHandCursor)
             btn.setFixedHeight(22)
             btn.setStyleSheet(
-                "QPushButton { background:#1d2436; color:#6df2e6; border:1px solid #2e5963;"
+                "QPushButton { background:#f3efe8; color:#4f4842; border:1px solid #dfd8cc; border-radius:4px;"
                 " font-family:Consolas,monospace; font-size:10.5px; font-weight:normal;"
                 " padding:1px 6px; min-height:16px; }"
-                "QPushButton:hover { background:#243d47; color:#ffffff; border-color:#4be3d6; }"
+                "QPushButton:hover { background:#faecef; color:#b5283d; border-color:#df9da7; }"
             )
             btn.clicked.connect(lambda _=False, t=tag: self._filter_by_tag_chip(t))
             self.tags_grid.addWidget(btn, idx // cols, idx % cols)
@@ -1307,7 +1307,7 @@ class LibraryBrowserWidget(QWidget):
         if loading:
             lbl = QLabel(tr("lib.reviews_loading"))
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("font-size:11.5px; color:#6df2e6; padding:18px 8px;")
+            lbl.setStyleSheet("font-size:11.5px; color:#b5283d; padding:18px 8px;")
             self.rev_layout.addWidget(lbl)
             self.rev_layout.addStretch(1)
             return
@@ -1317,7 +1317,7 @@ class LibraryBrowserWidget(QWidget):
                 self.btn_det_reviews.setText(tr("lib.tab_reviews"))
             lbl = QLabel(tr("lib.reviews_empty"))
             lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            lbl.setStyleSheet("font-size:11.5px; color:#7c84a1; padding:18px 8px;")
+            lbl.setStyleSheet("font-size:11.5px; color:#8c847a; padding:18px 8px;")
             self.rev_layout.addWidget(lbl)
             self.rev_layout.addStretch(1)
             return
@@ -1490,7 +1490,7 @@ class LibraryBrowserWidget(QWidget):
         self.btn_load_now.hide()
         self.btn_open_extracted.hide()
         self.btn_primary_dl.setEnabled(False)
-        self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#6df2e6; background:transparent;")
+        self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#b5283d; background:transparent;")
         self.lbl_dl_status.setText(tr("lib.downloading_unknown", done="0 KB", speed="0 KB/s"))
 
         dest_root = self._download_dir
@@ -1525,7 +1525,7 @@ class LibraryBrowserWidget(QWidget):
             return
         if phase == "extracting":
             self.dl_progress.setRange(0, 0)
-            self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#f6c14a; background:transparent;")
+            self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#a36012; background:transparent;")
             self.lbl_dl_status.setText(tr("lib.extracting"))
             return
         if total > 0:
@@ -1555,7 +1555,7 @@ class LibraryBrowserWidget(QWidget):
         self.btn_cancel_dl.setEnabled(True)
         self.btn_primary_dl.setEnabled(True)
         self.btn_open_extracted.show()
-        self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#58e89e; background:transparent;")
+        self.lbl_dl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#2f7d4b; background:transparent;")
         if result.primary_game_path is not None:
             self.lbl_dl_status.setText(tr("lib.dl_done_ready", name=result.primary_game_path.name))
             self.btn_load_now.show()
@@ -1693,7 +1693,7 @@ class UnifiedLibraryWidget(QWidget):
         bl.setSpacing(8)
 
         self.lbl_source = QLabel(tr("lib.source_label"))
-        self.lbl_source.setStyleSheet("font-size:11.5px; color:#8f96b3; font-weight:bold; background:transparent;")
+        self.lbl_source.setStyleSheet("font-size:11.5px; color:#857c72; font-weight:bold; background:transparent;")
 
         self.src_group = QButtonGroup(self)
         self.src_group.setExclusive(True)

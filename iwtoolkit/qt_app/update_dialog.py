@@ -84,7 +84,7 @@ class UpdateDialog(QDialog):
         hl.setSpacing(6)
 
         lbl_ver = QLabel(tr("upd.cur_ver", ver=APP_VERSION))
-        lbl_ver.setStyleSheet("font-family:Consolas,monospace; font-size:13px; font-weight:bold; color:#6df2e6; background:transparent;")
+        lbl_ver.setStyleSheet("font-family:Consolas,monospace; font-size:13px; font-weight:bold; color:#c53549; background:transparent;")
         hl.addWidget(lbl_ver)
 
         self.chk_auto = QCheckBox(tr("upd.auto_check"))
@@ -95,7 +95,7 @@ class UpdateDialog(QDialog):
         # Status & release notes area
         self.lbl_status = QLabel("")
         self.lbl_status.setWordWrap(True)
-        self.lbl_status.setStyleSheet("font-size:12.5px; color:#e6e8f2;")
+        self.lbl_status.setStyleSheet("font-size:12.5px; color:#23201e;")
         lay.addWidget(self.lbl_status)
 
         self.txt_notes = QPlainTextEdit()
@@ -202,15 +202,15 @@ class UpdateDialog(QDialog):
         self.btn_open_rel.hide()
         self.txt_notes.hide()
         if res.status == "not_configured":
-            self.lbl_status.setStyleSheet("font-size:12px; color:#b8c0da;")
+            self.lbl_status.setStyleSheet("font-size:12px; color:#5e574f;")
             self.lbl_status.setText(tr("upd.not_configured"))
         elif res.status == "up_to_date":
-            self.lbl_status.setStyleSheet("font-size:12.5px; color:#58e89e; font-weight:bold;")
+            self.lbl_status.setStyleSheet("font-size:12.5px; color:#2f7d4b; font-weight:bold;")
             self.lbl_status.setText(tr("upd.up_to_date", latest=res.latest_version or APP_VERSION))
             if res.html_url:
                 self.btn_open_rel.show()
         elif res.status == "update_available":
-            self.lbl_status.setStyleSheet("font-size:13px; color:#f6c14a; font-weight:bold;")
+            self.lbl_status.setStyleSheet("font-size:13px; color:#a36012; font-weight:bold;")
             self.lbl_status.setText(tr("upd.available", latest=res.latest_version, current=res.current_version))
             if res.release_notes:
                 self.txt_notes.setPlainText(res.release_notes.strip())
@@ -220,7 +220,7 @@ class UpdateDialog(QDialog):
             if res.html_url:
                 self.btn_open_rel.show()
         else:
-            self.lbl_status.setStyleSheet("font-size:12px; color:#ff8da1;")
+            self.lbl_status.setStyleSheet("font-size:12px; color:#c53549;")
             self.lbl_status.setText(tr("upd.error", msg=res.error or "Unknown error"))
 
     def _on_open_release(self):
@@ -273,7 +273,7 @@ class UpdateDialog(QDialog):
         self.progress.setRange(0, 100)
         self.progress.setValue(100)
         downloaded = Path(path_str)
-        self.lbl_status.setStyleSheet("font-size:12px; color:#58e89e;")
+        self.lbl_status.setStyleSheet("font-size:12px; color:#2f7d4b;")
         self.lbl_status.setText(tr("upd.dl_done", path=str(downloaded)))
 
         if getattr(sys, "frozen", False) and downloaded.suffix.lower() == ".exe":
@@ -301,5 +301,5 @@ class UpdateDialog(QDialog):
         self.btn_download.setEnabled(True)
         self.btn_check.setEnabled(True)
         self.progress.hide()
-        self.lbl_status.setStyleSheet("font-size:12px; color:#ff8da1;")
+        self.lbl_status.setStyleSheet("font-size:12px; color:#c53549;")
         self.lbl_status.setText(tr("upd.error", msg=msg))

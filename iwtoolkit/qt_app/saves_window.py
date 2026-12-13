@@ -153,7 +153,7 @@ class SaveSlotCard(QFrame):
         thumb.setFixedSize(148, 111)
         thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
         thumb.setStyleSheet(
-            "background:#0d0e15; border:1px solid #3c425a; color:#646c8a; "
+            "background:#f3efe8; border:1px solid #e0d8cc; border-radius:4px; color:#9c9389; "
             "font-family:Consolas,monospace; font-size:11px;"
         )
         if has_preview:
@@ -185,7 +185,7 @@ class SaveSlotCard(QFrame):
         self._badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._quick_tag = QLabel("F7/F8")
         self._quick_tag.setStyleSheet(
-            "background:#d92b4b; color:#ffffff; border:1px solid #ff8fa3; "
+            "background:#c53549; color:#ffffff; border:1px solid #b02b3d; border-radius:4px; "
             "font-family:Consolas,monospace; font-size:10px; font-weight:bold; padding:1px 5px;"
         )
         self._quick_tag.setToolTip(tr("saves.quick_tag_tip"))
@@ -197,22 +197,22 @@ class SaveSlotCard(QFrame):
             title.setMinimumWidth(0)
             title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             title.setStyleSheet(
-                "QPushButton { text-align:left; font-weight:bold; font-size:13px; color:#ffffff;"
+                "QPushButton { text-align:left; font-weight:bold; font-size:13px; color:#23201e;"
                 " background:transparent; border:none; padding:0; min-height:18px; }"
-                "QPushButton:hover { color:#6df2e6; }"
+                "QPushButton:hover { color:#c53549; }"
             )
             title.clicked.connect(lambda: self.renameRequested.emit(self._slot, self._data["name"]))
         else:
             title = QLabel(tr("saves.empty_title"))
             title.setMinimumWidth(0)
             title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            title.setStyleSheet("font-size:12px; color:#6b7391;")
+            title.setStyleSheet("font-size:12px; color:#8c847a;")
         top.addWidget(self._badge)
         top.addWidget(self._quick_tag)
         top.addWidget(title, 1)
         if data and data.get("mtime"):
             tm = QLabel(data["mtime"])
-            tm.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#7f88a8;")
+            tm.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#968d83;")
             top.addWidget(tm)
         right.addLayout(top)
 
@@ -225,7 +225,7 @@ class SaveSlotCard(QFrame):
             self._sub.setMinimumWidth(0)
             self._sub.setWordWrap(True)
             self._sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            self._sub.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#a8b2d1;")
+            self._sub.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#6d655d;")
             right.addWidget(self._sub)
         else:
             self._sub = QLabel()
@@ -283,26 +283,26 @@ class SaveSlotCard(QFrame):
         self._quick_tag.setVisible(selected)
         if selected:
             self._badge.setStyleSheet(
-                "background:#d92b4b; color:#ffffff; border:1px solid #ff8fa3; "
+                "background:#c53549; color:#ffffff; border:1px solid #b02b3d; border-radius:4px; "
                 "font-family:Consolas,monospace; font-size:11px; font-weight:bold; padding:1px 2px;"
             )
         elif self._data is not None:
             self._badge.setStyleSheet(
-                "background:#2a1722; color:#ff9eb0; border:1px solid #7a3145; "
+                "background:#faecef; color:#b5283d; border:1px solid #e2b0b8; border-radius:4px; "
                 "font-family:Consolas,monospace; font-size:11px; font-weight:bold; padding:1px 2px;"
             )
         else:
             self._badge.setStyleSheet(
-                "background:#181a24; color:#6b7391; border:1px solid #32374b; "
+                "background:#f3efe8; color:#8c847a; border:1px solid #dfd8cc; border-radius:4px; "
                 "font-family:Consolas,monospace; font-size:11px; padding:1px 2px;"
             )
         if self._data is None:
             if selected:
                 self._sub.setText(tr("saves.empty_sub_quick"))
-                self._sub.setStyleSheet("font-size:11px; color:#f2b6c2;")
+                self._sub.setStyleSheet("font-size:11px; color:#b5283d;")
             else:
                 self._sub.setText(tr("saves.empty_sub_idle"))
-                self._sub.setStyleSheet("font-size:11px; color:#656d8a;")
+                self._sub.setStyleSheet("font-size:11px; color:#9c9389;")
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -333,7 +333,7 @@ class BossPhaseDialog(QDialog):
 
         tip = QLabel(tr("boss.tip_live") if has_live_game else tr("boss.tip_cold"))
         tip.setWordWrap(True)
-        tip.setStyleSheet("font-size:12px; color:#b8c2df;")
+        tip.setStyleSheet("font-size:12px; color:#5e574f;")
         lay.addWidget(tip)
 
         mid = QHBoxLayout()
@@ -354,7 +354,7 @@ class BossPhaseDialog(QDialog):
 
         foot = QHBoxLayout()
         self.lbl_room = QLabel(tr("boss.linked_room", name="—"))
-        self.lbl_room.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#6df2e6;")
+        self.lbl_room.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#b5283d;")
         btn_go = QPushButton(tr("boss.go_live") if has_live_game else tr("boss.go_cold"), objectName="btnLaunch")
         btn_go.setFixedHeight(28)
         btn_go.setStyleSheet("font-size:12px; min-height:22px; padding:2px 12px;")
@@ -447,7 +447,7 @@ class SavesWindow(QMainWindow):
         bl.addWidget(ico)
 
         self.lbl_title = QLabel(tr("saves.header"))
-        self.lbl_title.setStyleSheet("font-weight:bold; font-size:13.5px; color:#ffffff;")
+        self.lbl_title.setStyleSheet("font-weight:bold; font-size:13.5px; color:#23201e;")
         bl.addWidget(self.lbl_title)
 
         self.lbl_count = QLabel("0 / 50", objectName="engineBadge")
@@ -458,9 +458,9 @@ class SavesWindow(QMainWindow):
         self.btn_quick_slot.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_quick_slot.setToolTip(tr("saves.quick_tip"))
         self.btn_quick_slot.setStyleSheet(
-            "QPushButton { background:#4a1d2a; color:#ffd6de; border:1px solid #e63956; "
+            "QPushButton { background:#faecef; color:#b5283d; border:1px solid #df9da7; border-radius:5px; "
             "font-family:Consolas,monospace; font-size:11.5px; font-weight:bold; padding:1px 8px; min-height:20px; }"
-            "QPushButton:hover { background:#612436; border-color:#ff6b86; }"
+            "QPushButton:hover { background:#f5dce1; border-color:#c53549; }"
         )
         self.btn_quick_slot.clicked.connect(self._jump_to_active_slot)
         bl.addWidget(self.btn_quick_slot)
@@ -521,7 +521,7 @@ class SavesWindow(QMainWindow):
         fl = QHBoxLayout(foot)
         fl.setContentsMargins(10, 5, 10, 5)
         self.lbl_status = QLabel(tr("saves.footer_default"))
-        self.lbl_status.setStyleSheet("font-size:11.5px; color:#96a0bf;")
+        self.lbl_status.setStyleSheet("font-size:11.5px; color:#857c72;")
         fl.addWidget(self.lbl_status, 1)
         outer.addWidget(foot)
 
@@ -674,7 +674,7 @@ class SavesWindow(QMainWindow):
         if not slots_to_show:
             empty = QLabel(tr("saves.empty_list"))
             empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty.setStyleSheet("color:#8a92b0; font-size:13px; padding:48px;")
+            empty.setStyleSheet("color:#8c847a; font-size:13px; padding:48px;")
             self.grid.addWidget(empty, 0, 0, 1, 2)
             return
 

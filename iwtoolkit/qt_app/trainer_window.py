@@ -28,7 +28,7 @@ from ..web.server import (
 from .i18n import APP_VERSION, LANGUAGES, get_lang, set_lang, tr, tr_backend
 from .inspector_window import InspectorWindow
 from .library_widget import UnifiedLibraryWidget
-from .pixel_art import pixel_icon, pixel_pixmap
+from .pixel_art import apple_icon, apple_pixmap, nav_icon, pixel_icon, pixel_pixmap
 from .saves_window import SavesWindow
 from .splits_window import SplitsWindow
 from .theme import PixelKeycap, PixelSwitch
@@ -311,7 +311,7 @@ class FolderLibraryDialog(QDialog):
         top = QHBoxLayout()
         top.setSpacing(6)
         self.lbl_dir = QLabel(folder)
-        self.lbl_dir.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#6df2e6;")
+        self.lbl_dir.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#a82e40;")
         self.lbl_dir.setToolTip(folder)
         btn_switch = QPushButton(tr("folder.switch_btn"))
         btn_switch.setFixedWidth(68)
@@ -327,7 +327,7 @@ class FolderLibraryDialog(QDialog):
         self.ed_filter.setPlaceholderText(tr("folder.search_ph"))
         self.ed_filter.textChanged.connect(self._apply_filter)
         self.lbl_count = QLabel(tr("folder.count", n=len(games)))
-        self.lbl_count.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#9da5c4;")
+        self.lbl_count.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#8c847a;")
         srow.addWidget(self.ed_filter, 1)
         srow.addWidget(self.lbl_count)
         lay.addLayout(srow)
@@ -342,7 +342,7 @@ class FolderLibraryDialog(QDialog):
         foot = QHBoxLayout()
         foot.setSpacing(6)
         hint = QLabel(tr("folder.hint"))
-        hint.setStyleSheet("font-size:11.5px; color:#8890ad;")
+        hint.setStyleSheet("font-size:11.5px; color:#8c847a;")
         btn_load = QPushButton(tr("folder.load_btn"))
         btn_load.clicked.connect(lambda: self._emit_selected(False))
         btn_play = QPushButton(tr("folder.launch_btn"), objectName="btnLaunch")
@@ -510,15 +510,15 @@ class HelpDialog(QDialog):
             badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
             badge.setStyleSheet(
                 "font-family:Consolas,monospace; font-size:11px; font-weight:bold;"
-                "color:#10131c; background:#6df2e6;"
+                "color:#fffcf9; background:#c53549; border-radius:4px;"
             )
             ttl = QLabel(title)
-            ttl.setStyleSheet("font-weight:bold; font-size:12.5px; color:#eef2ff;")
+            ttl.setStyleSheet("font-weight:bold; font-size:12.5px; color:#23201e;")
             top.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
             top.addWidget(ttl, 1, Qt.AlignmentFlag.AlignVCenter)
             desc = QLabel(sub)
             desc.setWordWrap(True)
-            desc.setStyleSheet("font-size:11.5px; color:#a9b3cf;")
+            desc.setStyleSheet("font-size:11.5px; color:#6d655d;")
             cl.addLayout(top)
             cl.addWidget(desc)
             steps_row.addWidget(card, 1)
@@ -532,11 +532,11 @@ class HelpDialog(QDialog):
             hdr = QHBoxLayout()
             hdr.setSpacing(8)
             h = QLabel(title)
-            h.setStyleSheet("font-weight:bold; font-size:13px; color:#6df2e6;")
+            h.setStyleSheet("font-weight:bold; font-size:13px; color:#c53549;")
             hdr.addWidget(h, 0)
             if subtitle:
                 s = QLabel(subtitle)
-                s.setStyleSheet("font-size:11px; color:#848fb0;")
+                s.setStyleSheet("font-size:11px; color:#8c847a;")
                 hdr.addWidget(s, 1)
             else:
                 hdr.addStretch(1)
@@ -550,13 +550,13 @@ class HelpDialog(QDialog):
             k.setFixedWidth(width)
             if accent:
                 k.setStyleSheet(
-                    "background:#231b2c; color:#ff8fa8; font-family:Consolas,monospace;"
-                    "font-size:11.5px; font-weight:bold; padding:3px 6px; border:1px solid #8a4b63;"
+                    "background:#faecef; color:#b5283d; font-family:Consolas,monospace;"
+                    "font-size:11.5px; font-weight:bold; padding:3px 6px; border:1px solid #e4b6be; border-radius:4px;"
                 )
             else:
                 k.setStyleSheet(
-                    "background:#171a24; color:#d8e2ff; font-family:Consolas,monospace;"
-                    "font-size:11px; font-weight:bold; padding:2px 5px; border:1px solid #3c435c;"
+                    "background:#f3efe8; color:#38322e; font-family:Consolas,monospace;"
+                    "font-size:11px; font-weight:bold; padding:2px 5px; border:1px solid #dfd8cc; border-radius:4px;"
                 )
             return k
 
@@ -578,10 +578,10 @@ class HelpDialog(QDialog):
             txt = QVBoxLayout()
             txt.setSpacing(1)
             t1 = QLabel(name_txt)
-            t1.setStyleSheet("font-weight:bold; font-size:12px; color:#f0f4ff;")
+            t1.setStyleSheet("font-weight:bold; font-size:12px; color:#23201e;")
             t2 = QLabel(note_txt)
             t2.setWordWrap(True)
-            t2.setStyleSheet("font-size:11px; color:#9fa9c7;")
+            t2.setStyleSheet("font-size:11px; color:#756d65;")
             txt.addWidget(t1)
             txt.addWidget(t2)
             cell.addLayout(txt, 1)
@@ -597,7 +597,7 @@ class HelpDialog(QDialog):
             col = QVBoxLayout()
             col.setSpacing(5)
             gt = QLabel(group_title)
-            gt.setStyleSheet("font-size:11px; font-weight:bold; color:#8f9bbd; padding-bottom:1px;")
+            gt.setStyleSheet("font-size:11px; font-weight:bold; color:#8c847a; padding-bottom:1px;")
             col.addWidget(gt)
             for k_txt, desc_txt in pairs:
                 r = QHBoxLayout()
@@ -605,7 +605,7 @@ class HelpDialog(QDialog):
                 r.addWidget(keycap(k_txt, accent=False, width=126), 0, Qt.AlignmentFlag.AlignVCenter)
                 d = QLabel(desc_txt)
                 d.setWordWrap(True)
-                d.setStyleSheet("font-size:11.5px; color:#d7ddf0;")
+                d.setStyleSheet("font-size:11.5px; color:#38322e;")
                 r.addWidget(d, 1)
                 col.addLayout(r)
             col.addStretch(1)
@@ -642,10 +642,10 @@ class HelpDialog(QDialog):
             r.setSpacing(8)
             tag = QLabel(lead)
             tag.setFixedWidth(108)
-            tag.setStyleSheet("font-size:11.5px; font-weight:bold; color:#c4d0f5;")
+            tag.setStyleSheet("font-size:11.5px; font-weight:bold; color:#3b3530;")
             val = QLabel(detail)
             val.setWordWrap(True)
-            val.setStyleSheet("font-size:11.5px; color:#b3bddb;")
+            val.setStyleSheet("font-size:11.5px; color:#6d655d;")
             r.addWidget(tag, 0, Qt.AlignmentFlag.AlignTop)
             r.addWidget(val, 1)
             tips.addLayout(r)
@@ -656,7 +656,7 @@ class HelpDialog(QDialog):
 
         foot = QHBoxLayout()
         hint = QLabel(tr("help.footer"))
-        hint.setStyleSheet("font-size:11px; color:#7f89a8;")
+        hint.setStyleSheet("font-size:11px; color:#8c847a;")
         foot.addWidget(hint, 1)
         btn_ok = QPushButton(tr("common.close"))
         btn_ok.setFixedWidth(80)
@@ -813,10 +813,10 @@ class TrainerWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("i wanna toolkit")
-        self.setWindowIcon(pixel_icon("cherry", 2))
+        self.setWindowIcon(apple_icon(32))
         self.setWindowFlags(Qt.WindowType.FramelessWindowHint | Qt.WindowType.Window)
-        self._compact_size = (538, 632)
-        self._library_size = (980, 704)
+        self._compact_size = (676, 526)
+        self._library_size = (1000, 690)
         self.setFixedSize(*self._compact_size)
         self.setAcceptDrops(True)
 
@@ -879,175 +879,243 @@ class TrainerWindow(QMainWindow):
         self._shot_timer.timeout.connect(self._poll_live_saves)
 
         root = QWidget(objectName="root")
-        root.setStyleSheet("QWidget#root { border: 2px solid #44485e; }")
+        root.setStyleSheet("QWidget#root { border: 1px solid #d5cdc0; }")
         self.setCentralWidget(root)
         outer = QVBoxLayout(root)
-        outer.setContentsMargins(2, 2, 2, 2)
+        outer.setContentsMargins(1, 1, 1, 1)
         outer.setSpacing(0)
 
-        # ---- Titlebar ----
+        # ---- Minimal Clean Titlebar ----
         self.titlebar = QWidget(objectName="titlebar")
-        self.titlebar.setFixedHeight(34)
+        self.titlebar.setFixedHeight(38)
         tb = QHBoxLayout(self.titlebar)
-        tb.setContentsMargins(8, 0, 6, 0)
-        tb.setSpacing(5)
+        tb.setContentsMargins(14, 0, 8, 0)
+        tb.setSpacing(8)
 
         ico_lbl = QLabel()
-        ico_lbl.setPixmap(pixel_pixmap("cherry", 1))
+        ico_lbl.setPixmap(apple_pixmap(22, wink=True))
         tb.addWidget(ico_lbl)
         tb.addWidget(QLabel("i wanna toolkit", objectName="tbTitle"))
-        self.lbl_ver = QLabel(APP_VERSION, objectName="verBadge")
-        self.lbl_ver.setFixedHeight(20)
-        tb.addWidget(self.lbl_ver)
         tb.addStretch(1)
-
-        self.cmb_lang = QComboBox()
-        self.cmb_lang.setFixedSize(62, 23)
-        self.cmb_lang.setToolTip(tr("common.lang_tooltip"))
-        self.cmb_lang.setStyleSheet(
-            "QComboBox { background:#181b26; color:#d8e2ff; border:1px solid #3c435c;"
-            " font-size:11px; padding:0px 4px; min-height:19px; max-height:23px; }"
-            "QComboBox:hover { border-color:#6df2e6; }"
-            "QComboBox::drop-down { width:14px; border:none; }"
-        )
-        for code, label in LANGUAGES:
-            self.cmb_lang.addItem(label, code)
-        self.cmb_lang.setCurrentIndex(max(0, self.cmb_lang.findData(get_lang())))
-        self.cmb_lang.currentIndexChanged.connect(self._on_language_changed)
-
-        self.btn_inputs = QPushButton(tr("trainer.keys_btn"), objectName="tbToolBtn")
-        self.btn_inputs.setFixedHeight(23)
-        self.btn_inputs.setToolTip(tr("trainer.keys_tip"))
-        self.btn_inputs.clicked.connect(self._open_inputs)
-
-        self.btn_update = QPushButton(tr("trainer.update_btn"), objectName="tbToolBtn")
-        self.btn_update.setIcon(pixel_icon("update", 1))
-        self.btn_update.setFixedHeight(23)
-        self.btn_update.setToolTip(tr("trainer.update_tip"))
-        self.btn_update.clicked.connect(lambda _=False: self._open_update_dialog())
 
         self.btn_help = QPushButton("?", objectName="winBtn")
         self.btn_help.setToolTip(tr("trainer.help_tip"))
         self.btn_help.clicked.connect(self._open_help)
-        btn_min = QPushButton("_", objectName="winBtn")
+        btn_min = QPushButton("─", objectName="winBtn")
         btn_min.clicked.connect(self.showMinimized)
         btn_close = QPushButton("×", objectName="winCloseBtn")
         btn_close.clicked.connect(self.close)
-        tb.addWidget(self.cmb_lang)
-        tb.addWidget(self.btn_inputs)
-        tb.addWidget(self.btn_update)
         tb.addWidget(self.btn_help)
         tb.addWidget(btn_min)
         tb.addWidget(btn_close)
         outer.addWidget(self.titlebar)
 
-        # ---- Top 2-Tab Arcade Navigation Strip ----
-        self.nav_strip = QWidget(objectName="navStrip")
-        self.nav_strip.setFixedHeight(32)
-        nav = QHBoxLayout(self.nav_strip)
-        nav.setContentsMargins(8, 4, 8, 0)
-        nav.setSpacing(6)
+        # ---- Main Split: Warm Alabaster Left Rail + Warm Ivory Canvas ----
+        shell = QHBoxLayout()
+        shell.setContentsMargins(0, 0, 0, 0)
+        shell.setSpacing(0)
+
+        self.side_rail = QWidget(objectName="sideRail")
+        self.side_rail.setFixedWidth(150)
+        sr = QVBoxLayout(self.side_rail)
+        sr.setContentsMargins(10, 4, 10, 12)
+        sr.setSpacing(4)
 
         self.nav_group = QButtonGroup(self)
         self.nav_group.setExclusive(True)
 
-        self.tab_trainer = QPushButton(tr("tab.trainer"), objectName="navTab")
-        self.tab_trainer.setIcon(pixel_icon("cherry", 1))
+        self.tab_trainer = QPushButton(tr("tab.trainer"), objectName="sideNavBtn")
+        self.tab_trainer.setIcon(nav_icon("practice", "#c53549", 15))
         self.tab_trainer.setCheckable(True)
         self.tab_trainer.setChecked(True)
 
-        self.tab_library = QPushButton(tr("tab.library"), objectName="navTab")
-        self.tab_library.setIcon(pixel_icon("library", 1))
-        self.tab_library.setProperty("accent", "cyan")
+        self.btn_saves = QPushButton(tr("action.saves"), objectName="sideNavBtn")
+        self.btn_saves.setIcon(nav_icon("saves", "#6d655d", 15))
+        self.btn_saves.setToolTip(tr("action.saves_tip"))
+        self.btn_saves.setEnabled(False)
+        self.btn_saves.clicked.connect(self._open_saves)
+
+        self.btn_inspector = QPushButton(tr("action.rooms"), objectName="sideNavBtn")
+        self.btn_inspector.setIcon(nav_icon("rooms", "#6d655d", 15))
+        self.btn_inspector.setToolTip(tr("action.rooms_tip"))
+        self.btn_inspector.setEnabled(False)
+        self.btn_inspector.clicked.connect(self._open_inspector)
+
+        self.tab_library = QPushButton(tr("tab.library"), objectName="sideNavBtn")
+        self.tab_library.setIcon(nav_icon("library", "#6d655d", 15))
         self.tab_library.setCheckable(True)
 
-        for idx, btn in enumerate((self.tab_trainer, self.tab_library)):
-            self.nav_group.addButton(btn, idx)
-            nav.addWidget(btn, 1)
-        self.nav_group.idClicked.connect(self._switch_main_tab)
-        outer.addWidget(self.nav_strip)
+        self.tab_settings = QPushButton(tr("tab.settings"), objectName="sideNavBtn")
+        self.tab_settings.setIcon(nav_icon("settings", "#6d655d", 15))
+        self.tab_settings.setCheckable(True)
 
-        # ---- Stacked Pages (0: Trainer, 1: Unified Game Library [Archive / DF]) ----
+        self.nav_group.addButton(self.tab_trainer, 0)
+        self.nav_group.addButton(self.tab_library, 1)
+        self.nav_group.addButton(self.tab_settings, 2)
+        self.nav_group.idClicked.connect(self._switch_main_tab)
+
+        sr.addWidget(self.tab_trainer)
+        sr.addWidget(self.btn_saves)
+        sr.addWidget(self.btn_inspector)
+        sr.addWidget(self.tab_library)
+        sr.addStretch(1)
+
+        rail_div = QFrame(objectName="hairline")
+        sr.addWidget(rail_div)
+        sr.addSpacing(4)
+        sr.addWidget(self.tab_settings)
+
+        self.lbl_ver = QLabel(APP_VERSION, objectName="verBadge")
+        self.lbl_ver.setContentsMargins(11, 2, 0, 0)
+        sr.addWidget(self.lbl_ver)
+        shell.addWidget(self.side_rail)
+
+        # ---- Right Main Canvas ----
+        canvas = QWidget(objectName="mainCanvas")
+        cv = QVBoxLayout(canvas)
+        cv.setContentsMargins(0, 0, 0, 0)
+        cv.setSpacing(0)
+
         self.pages = QStackedWidget()
 
-        # ---- Page 0: Trainer Body ----
-        body = QWidget()
+        def _make_divider():
+            d = QFrame(objectName="hairline")
+            d.setFixedHeight(1)
+            return d
+
+        # ---- Page 0: Practice ----
+        body = QWidget(objectName="practicePage")
         bl = QVBoxLayout(body)
-        bl.setContentsMargins(9, 8, 9, 7)
-        bl.setSpacing(6)
+        bl.setContentsMargins(20, 16, 20, 14)
+        bl.setSpacing(0)
 
-        # 1. Game Slot
-        slot = QFrame(objectName="slotBox")
-        slot.setFixedHeight(86)
-        sl = QVBoxLayout(slot)
-        sl.setContentsMargins(8, 8, 8, 8)
-        sl.setSpacing(7)
+        # 1. Clean Typography Game Header (no box, zero clipping!)
+        hdr = QVBoxLayout()
+        hdr.setSpacing(8)
 
-        top_slot = QHBoxLayout()
-        top_slot.setSpacing(6)
-        self.lbl_badge = QLabel("—", objectName="engineBadge")
+        hdr_top = QHBoxLayout()
+        hdr_top.setSpacing(10)
         self.lbl_game = QLabel(tr("trainer.drop_hint"))
-        self.lbl_game.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
-        self.btn_override = QPushButton("")
-        self.btn_override.setIcon(pixel_icon("gear", 1))
-        self.btn_override.setToolTip(tr("trainer.override_tip"))
-        self.btn_override.setFixedSize(28, 26)
-        self.btn_override.setEnabled(False)
-        self.btn_override.clicked.connect(self._open_overrides)
-        top_slot.addWidget(self.lbl_badge)
-        top_slot.addWidget(self.lbl_game, 1)
-        top_slot.addWidget(self.btn_override)
-        sl.addLayout(top_slot)
+        self.lbl_game.setStyleSheet("font-weight:700; font-size:15.5px; color:#23201e;")
+        self.lbl_game.setMinimumWidth(0)
 
-        pick_row = QHBoxLayout()
-        pick_row.setSpacing(6)
-        self.btn_pick_file = QPushButton(tr("trainer.open_file"))
-        self.btn_pick_file.setIcon(pixel_icon("folder", 1))
+        self.btn_launch = QPushButton(tr("action.launch"), objectName="btnLaunch")
+        self.btn_launch.setIcon(nav_icon("play", "#9e958b", 11))
+        self.btn_launch.setFixedHeight(32)
+        self.btn_launch.setEnabled(False)
+        self.btn_launch.clicked.connect(lambda: self._run_patch(launch=True))
+
+        hdr_top.addWidget(self.lbl_game, 1)
+        hdr_top.addWidget(self.btn_launch)
+        hdr.addLayout(hdr_top)
+
+        hdr_sub = QHBoxLayout()
+        hdr_sub.setSpacing(6)
+        self.lbl_badge = QLabel("—", objectName="engineBadge")
+        self.lbl_status = _StatusLabel(tr("common.not_loaded"))
+        self.lbl_status.setStyleSheet("font-size:11.5px; color:#857c72;")
+        self.runner_mode = QComboBox()
+        self.runner_mode.addItem(tr("runner.native"), False)
+        self.runner_mode.addItem(tr("runner.full"), True)
+        self.runner_mode.addItem(tr("runner.minimal"), "minimal")
+        self.runner_mode.setFixedWidth(114)
+        self.runner_mode.setFixedHeight(24)
+        self.runner_mode.setToolTip(tr("runner.mode_tip"))
+        self.runner_mode.hide()
+        self.runner_mode.currentIndexChanged.connect(self._on_runner_mode_changed)
+
+        self.btn_open_out = QPushButton(tr("common.dir"), objectName="quietMiniBtn")
+        self.btn_open_out.setFixedHeight(24)
+        self.btn_open_out.setVisible(False)
+        self.btn_open_out.clicked.connect(self._open_patch_dir)
+
+        self.btn_pick_file = QPushButton(tr("trainer.open_file"), objectName="quietMiniBtn")
+        self.btn_pick_file.setFixedHeight(24)
         self.btn_pick_file.clicked.connect(self._pick_file)
 
-        self.btn_pick_dir = QPushButton(tr("trainer.open_dir"))
-        self.btn_pick_dir.setIcon(pixel_icon("folder", 1))
+        self.btn_pick_dir = QPushButton(tr("trainer.open_dir"), objectName="quietMiniBtn")
+        self.btn_pick_dir.setFixedHeight(24)
         self.btn_pick_dir.setToolTip(tr("trainer.open_dir_tip"))
         self.btn_pick_dir.clicked.connect(self._pick_dir)
 
-        self.btn_folder_list = QPushButton(tr("trainer.list_btn"))
+        self.btn_folder_list = QPushButton(tr("trainer.list_btn"), objectName="quietMiniBtn")
         self.btn_folder_list.setToolTip(tr("trainer.list_tip"))
-        self.btn_folder_list.setFixedWidth(54)
+        self.btn_folder_list.setFixedHeight(24)
         self.btn_folder_list.setVisible(bool(self._folder_root and Path(self._folder_root).is_dir()))
         self.btn_folder_list.clicked.connect(self._reopen_folder_list)
 
-        pick_row.addWidget(self.btn_pick_file, 1)
-        pick_row.addWidget(self.btn_pick_dir, 1)
-        pick_row.addWidget(self.btn_folder_list)
-        sl.addLayout(pick_row)
-        bl.addWidget(slot)
+        hdr_sub.addWidget(self.lbl_badge, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_sub.addWidget(self.lbl_status, 1, Qt.AlignmentFlag.AlignVCenter)
+        hdr_sub.addWidget(self.runner_mode, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_sub.addWidget(self.btn_open_out, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_sub.addWidget(self.btn_pick_file, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_sub.addWidget(self.btn_pick_dir, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr_sub.addWidget(self.btn_folder_list, 0, Qt.AlignmentFlag.AlignVCenter)
+        hdr.addLayout(hdr_sub)
 
-        # 2. Compact Single-Line Cheat Rows (all toggleable in-game anytime; F2/F4 left 100% native!)
+        bl.addLayout(hdr)
+        bl.addSpacing(12)
+        bl.addWidget(_make_divider())
+
+        # 2. Clean Hairline Cheat List (zero boxes, zero keycaps!)
         self.sw_god, self.chk_hit, self.ed_hp = self._add_god_row(bl)
+        bl.addWidget(_make_divider())
         self.tp_group = self._add_teleport_row(bl)
-        self.sw_jump, self.lbl_jump = self._add_cheat_row(bl, "boot", "Ins", "neutral", tr("cheat.inf_jump"), False)
-        self.sw_rapid, self.spn_rf = self._add_rapid_row(bl)
-        self.sw_reveal, self.lbl_reveal = self._add_cheat_row(bl, "eye", "F3", "neutral", tr("cheat.reveal"), False)
-        self.sw_hud, self.chk_timer, self.btn_splits = self._add_hud_row(bl)
+        bl.addWidget(_make_divider())
 
-        # 3. Live Real-Time Status & Control Strip (thprac-style bidirectional sync)
-        live_box = QFrame(objectName="bevelBox")
+        # 3-column compact row: Inf Jump | Reveal | Rapid Fire
+        trio_w = QWidget()
+        trio_w.setFixedHeight(48)
+        trio = QHBoxLayout(trio_w)
+        trio.setContentsMargins(0, 6, 0, 6)
+        trio.setSpacing(14)
+
+        def _trio_item(title_txt: str, key_txt: str, tip_txt: str):
+            box = QHBoxLayout()
+            box.setSpacing(6)
+            col = QVBoxLayout()
+            col.setSpacing(0)
+            lbl = QLabel(title_txt)
+            lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
+            sub = QLabel(key_txt)
+            sub.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
+            col.addWidget(lbl)
+            col.addWidget(sub)
+            sw = PixelSwitch(checked=False, crimson=False)
+            sw.setToolTip(tip_txt)
+            box.addLayout(col, 1)
+            box.addWidget(sw)
+            return box, sw, lbl
+
+        b_jump, self.sw_jump, self.lbl_jump = _trio_item(tr("cheat.inf_jump"), "Ins", tr("cheat.default_state_tip", key_text="Ins"))
+        b_rev, self.sw_reveal, self.lbl_reveal = _trio_item(tr("cheat.reveal"), "F3", tr("cheat.default_state_tip", key_text="F3"))
+        b_rf, self.sw_rapid, self.lbl_rapid = _trio_item(tr("cheat.rapid"), "End", tr("cheat.rapid_tip"))
+        trio.addLayout(b_jump, 1)
+        trio.addLayout(b_rev, 1)
+        trio.addLayout(b_rf, 1)
+        bl.addWidget(trio_w)
+        bl.addWidget(_make_divider())
+
+        self.sw_hud, self.chk_timer, self.btn_splits = self._add_hud_row(bl)
+        bl.addStretch(1)
+
+        # 3. Warm Quiet Live Control Strip
+        live_box = QFrame(objectName="liveBar")
         live_box.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Maximum)
         lv = QVBoxLayout(live_box)
-        lv.setContentsMargins(8, 7, 8, 7)
-        lv.setSpacing(6)
+        lv.setContentsMargins(12, 9, 12, 9)
+        lv.setSpacing(7)
 
         lrow1 = QHBoxLayout()
-        lrow1.setSpacing(6)
+        lrow1.setSpacing(8)
         self.lbl_live_dot = QLabel(tr("live.standby"))
-        self.lbl_live_dot.setStyleSheet("font-family:Consolas,monospace; font-size:11px; font-weight:bold; color:#7a829e;")
+        self.lbl_live_dot.setStyleSheet("font-size:11.5px; font-weight:600; color:#8c847a;")
         self.lbl_live_room = QLabel(tr("live.standby_hint"))
-        self.lbl_live_room.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#b8c0da;")
+        self.lbl_live_room.setStyleSheet("font-size:11.5px; color:#6d655d;")
         self.lbl_live_hit = QLabel("HIT 0")
-        self.lbl_live_hit.setStyleSheet("font-family:Consolas,monospace; font-size:11px; font-weight:bold; color:#ff9eb0;")
-        self.btn_reset_hit = QPushButton(tr("live.reset_hit"))
-        self.btn_reset_hit.setFixedHeight(20)
-        self.btn_reset_hit.setStyleSheet("font-size:10.5px; min-height:16px; padding:1px 6px;")
+        self.lbl_live_hit.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; font-weight:700; color:#c53549;")
+        self.btn_reset_hit = QPushButton(tr("live.reset_hit"), objectName="quietMiniBtn")
+        self.btn_reset_hit.setFixedHeight(22)
         self.btn_reset_hit.setToolTip(tr("live.reset_hit_tip"))
         self.btn_reset_hit.setEnabled(False)
         self.btn_reset_hit.clicked.connect(lambda: self._push_live_cmd(act=2))
@@ -1059,49 +1127,43 @@ class TrainerWindow(QMainWindow):
 
         lrow2 = QHBoxLayout()
         lrow2.setSpacing(4)
-        self.btn_spd_down = QPushButton("-")
-        self.btn_spd_down.setFixedSize(22, 22)
-        self.btn_spd_down.setStyleSheet("font-size:11px; min-height:18px; padding:0;")
+        self.btn_spd_down = QPushButton("−", objectName="quietMiniBtn")
+        self.btn_spd_down.setFixedSize(24, 22)
         self.btn_spd_down.setToolTip(tr("live.spd_down_tip"))
         self.btn_spd_down.clicked.connect(lambda: self._step_live_speed(-1))
 
-        self.btn_spd_val = QPushButton("1x")
+        self.btn_spd_val = QPushButton("1x", objectName="quietMiniBtn")
         self.btn_spd_val.setFixedHeight(22)
         self.btn_spd_val.setMinimumWidth(42)
-        self.btn_spd_val.setStyleSheet("font-family:Consolas,monospace; font-size:11px; min-height:18px; padding:1px 5px;")
+        self.btn_spd_val.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; font-weight:600;")
         self.btn_spd_val.setToolTip(tr("live.spd_reset_tip"))
         self.btn_spd_val.clicked.connect(lambda: self._set_live_speed(2))
 
-        self.btn_spd_up = QPushButton("+")
-        self.btn_spd_up.setFixedSize(22, 22)
-        self.btn_spd_up.setStyleSheet("font-size:11px; min-height:18px; padding:0;")
+        self.btn_spd_up = QPushButton("+", objectName="quietMiniBtn")
+        self.btn_spd_up.setFixedSize(24, 22)
         self.btn_spd_up.setToolTip(tr("live.spd_up_tip"))
         self.btn_spd_up.clicked.connect(lambda: self._step_live_speed(1))
 
-        self.btn_sl_prev = QPushButton("<")
+        self.btn_sl_prev = QPushButton("‹", objectName="quietMiniBtn")
         self.btn_sl_prev.setFixedSize(22, 22)
-        self.btn_sl_prev.setStyleSheet("font-size:11px; min-height:18px; padding:0;")
         self.btn_sl_prev.clicked.connect(lambda: self._step_live_slot(-1))
 
         self.lbl_live_slot = QLabel("SL#1")
         self.lbl_live_slot.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_live_slot.setFixedWidth(48)
-        self.lbl_live_slot.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#6df2e6; font-weight:bold;")
+        self.lbl_live_slot.setFixedWidth(44)
+        self.lbl_live_slot.setStyleSheet("font-family:Consolas,monospace; font-size:11.5px; color:#23201e; font-weight:700;")
 
-        self.btn_sl_next = QPushButton(">")
+        self.btn_sl_next = QPushButton("›", objectName="quietMiniBtn")
         self.btn_sl_next.setFixedSize(22, 22)
-        self.btn_sl_next.setStyleSheet("font-size:11px; min-height:18px; padding:0;")
         self.btn_sl_next.clicked.connect(lambda: self._step_live_slot(1))
 
-        self.btn_live_save = QPushButton(tr("live.save_btn"))
+        self.btn_live_save = QPushButton(tr("live.save_btn"), objectName="quietMiniBtn")
         self.btn_live_save.setFixedHeight(22)
-        self.btn_live_save.setStyleSheet("font-size:11px; min-height:18px; padding:1px 7px;")
         self.btn_live_save.setToolTip(tr("live.save_tip"))
         self.btn_live_save.clicked.connect(lambda: self._push_live_cmd(act=4))
 
-        self.btn_live_load = QPushButton(tr("live.load_btn"))
+        self.btn_live_load = QPushButton(tr("live.load_btn"), objectName="quietMiniBtn")
         self.btn_live_load.setFixedHeight(22)
-        self.btn_live_load.setStyleSheet("font-size:11px; min-height:18px; padding:1px 7px;")
         self.btn_live_load.setToolTip(tr("live.load_tip"))
         self.btn_live_load.clicked.connect(lambda: self._push_live_cmd(act=5))
 
@@ -1109,25 +1171,11 @@ class TrainerWindow(QMainWindow):
         self.btn_live_tp.setCheckable(True)
         self.btn_live_tp.setChecked(True)
         self.btn_live_tp.setFixedHeight(22)
-        self.btn_live_tp.setStyleSheet("font-size:10.5px; min-height:18px; padding:1px 6px;")
         self.btn_live_tp.setToolTip(tr("live.tp_tip"))
         self.btn_live_tp.toggled.connect(self._on_live_tp_toggled)
 
-        self.chk_aux = QCheckBox(tr("live.copy_aux"))
-        self.chk_aux.setToolTip(tr("live.copy_aux_tip"))
-        self.chk_aux.setChecked(True)
-
-        self.runner_mode = QComboBox()
-        self.runner_mode.addItem(tr("runner.native"), False)
-        self.runner_mode.addItem(tr("runner.full"), True)
-        self.runner_mode.addItem(tr("runner.minimal"), "minimal")
-        self.runner_mode.setFixedWidth(114)
-        self.runner_mode.setToolTip(tr("runner.mode_tip"))
-        self.runner_mode.hide()
-        self.runner_mode.currentIndexChanged.connect(self._on_runner_mode_changed)
-
         self.lbl_core_keys = QLabel()
-        self.lbl_core_keys.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#8d96b8;")
+        self.lbl_core_keys.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#968d83;")
         self.lbl_core_keys.setToolTip(tr("live.core_keys_tip"))
         self._refresh_core_key_hint()
 
@@ -1138,13 +1186,8 @@ class TrainerWindow(QMainWindow):
         ):
             lrow2.addWidget(w)
         lrow2.addStretch(1)
-        lrow2.addWidget(self.chk_aux)
         lv.addLayout(lrow2)
-        lrow3 = QHBoxLayout()
-        lrow3.setSpacing(8)
-        lrow3.addWidget(self.runner_mode, 0)
-        lrow3.addWidget(self.lbl_core_keys, 1)
-        lv.addLayout(lrow3)
+        lv.addWidget(self.lbl_core_keys)
         bl.addWidget(live_box)
 
         self._live_ctrl_buttons = (
@@ -1154,6 +1197,86 @@ class TrainerWindow(QMainWindow):
         )
         for b in self._live_ctrl_buttons:
             b.setEnabled(False)
+
+        # ---- Page 2: Settings (low-frequency controls tucked away cleanly) ----
+        settings_page = QWidget(objectName="settingsPage")
+        sp = QVBoxLayout(settings_page)
+        sp.setContentsMargins(20, 16, 20, 16)
+        sp.setSpacing(0)
+
+        self.lbl_settings_hdr = QLabel(tr("tab.settings"))
+        self.lbl_settings_hdr.setStyleSheet("font-weight:700; font-size:15.5px; color:#23201e;")
+        sp.addWidget(self.lbl_settings_hdr)
+        sp.addSpacing(12)
+        sp.addWidget(_make_divider())
+
+        def _add_setting_row(title_key: str, sub_key: str | None, right_widgets):
+            rw = QWidget()
+            rw.setMinimumHeight(52)
+            hl = QHBoxLayout(rw)
+            hl.setContentsMargins(0, 8, 0, 8)
+            hl.setSpacing(10)
+            col = QVBoxLayout()
+            col.setSpacing(2)
+            tl = QLabel(tr(title_key))
+            tl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
+            col.addWidget(tl)
+            sl_lbl = None
+            if sub_key:
+                sl_lbl = QLabel(tr(sub_key))
+                sl_lbl.setStyleSheet("font-size:11px; color:#8c847a;")
+                col.addWidget(sl_lbl)
+            hl.addLayout(col, 1)
+            for w in right_widgets:
+                hl.addWidget(w)
+            sp.addWidget(rw)
+            sp.addWidget(_make_divider())
+            return tl, sl_lbl
+
+        self.cmb_lang = QComboBox()
+        self.cmb_lang.setFixedWidth(104)
+        self.cmb_lang.setToolTip(tr("common.lang_tooltip"))
+        for code, label in LANGUAGES:
+            self.cmb_lang.addItem(label, code)
+        self.cmb_lang.setCurrentIndex(max(0, self.cmb_lang.findData(get_lang())))
+        self.cmb_lang.currentIndexChanged.connect(self._on_language_changed)
+        self.lbl_set_lang, _ = _add_setting_row("settings.lang", None, (self.cmb_lang,))
+
+        self.btn_inputs = QPushButton(tr("trainer.keys_btn"))
+        self.btn_inputs.setToolTip(tr("trainer.keys_tip"))
+        self.btn_inputs.clicked.connect(self._open_inputs)
+        self.lbl_set_keys, self.lbl_set_keys_sub = _add_setting_row("settings.keys_title", "settings.keys_sub", (self.btn_inputs,))
+
+        self.lbl_rf_rate = QLabel(tr("cheat.interval"))
+        self.lbl_rf_rate.setStyleSheet("font-size:12px; color:#6d655d;")
+        self.spn_rf = QSpinBox()
+        self.spn_rf.setRange(1, 60)
+        self.spn_rf.setValue(4)
+        self.spn_rf.setSuffix(tr("cheat.frames"))
+        self.spn_rf.setFixedWidth(74)
+        self.spn_rf.setToolTip(tr("cheat.rapid_int_tip"))
+        self.lbl_set_rf, _ = _add_setting_row("settings.rapid_title", None, (self.lbl_rf_rate, self.spn_rf))
+
+        self.btn_override = QPushButton(tr("settings.open_btn"))
+        self.btn_override.setToolTip(tr("trainer.override_tip"))
+        self.btn_override.setEnabled(False)
+        self.btn_override.clicked.connect(self._open_overrides)
+        self.lbl_set_ovr, self.lbl_set_ovr_sub = _add_setting_row("settings.override_title", "settings.override_sub", (self.btn_override,))
+
+        self.chk_aux = QCheckBox(tr("live.copy_aux"))
+        self.chk_aux.setToolTip(tr("live.copy_aux_tip"))
+        self.chk_aux.setChecked(True)
+        self.btn_gen_only = QPushButton(tr("action.export"))
+        self.btn_gen_only.setToolTip(tr("action.export_tip"))
+        self.btn_gen_only.setEnabled(False)
+        self.btn_gen_only.clicked.connect(lambda: self._run_patch(launch=False))
+        self.lbl_set_exp, _ = _add_setting_row("settings.export_title", None, (self.chk_aux, self.btn_gen_only))
+
+        self.btn_update = QPushButton(tr("trainer.update_btn"))
+        self.btn_update.setToolTip(tr("trainer.update_tip"))
+        self.btn_update.clicked.connect(lambda _=False: self._open_update_dialog())
+        self.lbl_set_upd, _ = _add_setting_row("settings.update_title", None, (self.btn_update,))
+        sp.addStretch(1)
 
         # Connect ALL cheat toggles to real-time live command sync (thprac-style!)
         for sw, key in ((self.sw_god, "god"), (self.sw_jump, "jump"),
@@ -1165,42 +1288,6 @@ class TrainerWindow(QMainWindow):
         self.spn_rf.valueChanged.connect(lambda _=0: self._push_live_cmd(field="rf_int"))
         self.tp_group.buttonClicked.connect(lambda _=None: self._push_live_cmd(field="tp_mode"))
 
-        # 4. Actions
-        act_row = QHBoxLayout()
-        act_row.setSpacing(5)
-        self.btn_gen_only = QPushButton(tr("action.export"))
-        self.btn_gen_only.setToolTip(tr("action.export_tip"))
-        self.btn_gen_only.setFixedHeight(36)
-        self.btn_gen_only.setEnabled(False)
-        self.btn_gen_only.clicked.connect(lambda: self._run_patch(launch=False))
-
-        self.btn_launch = QPushButton(tr("action.launch"), objectName="btnLaunch")
-        self.btn_launch.setIcon(pixel_icon("play", 1))
-        self.btn_launch.setFixedHeight(36)
-        self.btn_launch.setEnabled(False)
-        self.btn_launch.clicked.connect(lambda: self._run_patch(launch=True))
-
-        self.btn_saves = QPushButton(tr("action.saves"), objectName="btnInspector")
-        self.btn_saves.setIcon(pixel_icon("floppy", 1))
-        self.btn_saves.setToolTip(tr("action.saves_tip"))
-        self.btn_saves.setFixedHeight(36)
-        self.btn_saves.setEnabled(False)
-        self.btn_saves.clicked.connect(self._open_saves)
-
-        self.btn_inspector = QPushButton(tr("action.rooms"), objectName="btnInspector")
-        self.btn_inspector.setIcon(pixel_icon("room", 1))
-        self.btn_inspector.setToolTip(tr("action.rooms_tip"))
-        self.btn_inspector.setFixedHeight(36)
-        self.btn_inspector.setEnabled(False)
-        self.btn_inspector.clicked.connect(self._open_inspector)
-
-        act_row.addWidget(self.btn_gen_only, 2)
-        act_row.addWidget(self.btn_launch, 4)
-        act_row.addWidget(self.btn_saves, 3)
-        act_row.addWidget(self.btn_inspector, 3)
-        bl.addStretch(1)
-        bl.addLayout(act_row)
-
         self.library_hub = UnifiedLibraryWidget(self._download_dir)
         self.library_hub.gameReadyToLoad.connect(self._on_library_load_game)
         self.library_hub.downloadDirChanged.connect(self._on_download_dir_changed)
@@ -1209,32 +1296,19 @@ class TrainerWindow(QMainWindow):
 
         self.pages.addWidget(body)
         self.pages.addWidget(self.library_hub)
-        outer.addWidget(self.pages, 1)
+        self.pages.addWidget(settings_page)
+        cv.addWidget(self.pages, 1)
 
-        # ---- Retro Pixel Progress Bar ----
+        # ---- Thin Crimson Progress Bar ----
         self.progress = QProgressBar(objectName="pixelProgress")
         self.progress.setTextVisible(False)
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.progress.setVisible(False)
-        outer.addWidget(self.progress)
+        cv.addWidget(self.progress)
 
-        # ---- Status Bar ----
-        status = QFrame(objectName="statusBox")
-        status.setMinimumHeight(28)
-        st = QHBoxLayout(status)
-        st.setContentsMargins(9, 6, 7, 6)
-        st.setSpacing(6)
-        self.lbl_status = _StatusLabel(tr("common.not_loaded"))
-        self.lbl_status.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#8890ad;")
-        self.btn_open_out = QPushButton(tr("common.dir"))
-        self.btn_open_out.setFixedHeight(20)
-        self.btn_open_out.setStyleSheet("font-size:11px; padding:1px 7px; min-height:16px;")
-        self.btn_open_out.setVisible(False)
-        self.btn_open_out.clicked.connect(self._open_patch_dir)
-        st.addWidget(self.lbl_status, 1)
-        st.addWidget(self.btn_open_out, 0, Qt.AlignmentFlag.AlignVCenter)
-        outer.addWidget(status)
+        shell.addWidget(canvas, 1)
+        outer.addLayout(shell, 1)
 
         self._set_controls_enabled(False)
         if os.environ.get("QT_QPA_PLATFORM", "").lower() != "offscreen":
@@ -1244,7 +1318,10 @@ class TrainerWindow(QMainWindow):
 
     def _switch_main_tab(self, idx: int):
         self.pages.setCurrentIndex(idx)
-        target_w, target_h = self._compact_size if idx == 0 else self._library_size
+        self.tab_trainer.setIcon(nav_icon("practice", "#c53549" if idx == 0 else "#6d655d", 15))
+        self.tab_library.setIcon(nav_icon("library", "#c53549" if idx == 1 else "#6d655d", 15))
+        self.tab_settings.setIcon(nav_icon("settings", "#c53549" if idx == 2 else "#6d655d", 15))
+        target_w, target_h = self._library_size if idx == 1 else self._compact_size
         self.setFixedSize(target_w, target_h)
         screen = self.screen()
         if screen is not None:
@@ -1350,57 +1427,41 @@ class TrainerWindow(QMainWindow):
         self.progress.setValue(0)
 
     def _add_god_row(self, parent_layout):
-        row = QFrame(objectName="cheatRow")
-        row.setFixedHeight(38)
+        row = QWidget()
+        row.setFixedHeight(50)
         hl = QHBoxLayout(row)
-        hl.setContentsMargins(8, 4, 9, 4)
-        hl.setSpacing(6)
+        hl.setContentsMargins(0, 6, 0, 6)
+        hl.setSpacing(8)
 
-        ico = QLabel()
-        ico.setPixmap(pixel_pixmap("shield", 1))
-        ico.setFixedSize(18, 18)
-        ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        key = PixelKeycap("F1", "crimson")
-
+        col = QVBoxLayout()
+        col.setSpacing(1)
         t_lbl = QLabel(tr("cheat.god"))
-        t_lbl.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
+        t_lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
         self.lbl_god = t_lbl
+        sub = QLabel("F1")
+        sub.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
+        col.addWidget(t_lbl)
+        col.addWidget(sub)
 
         chk_hit = QCheckBox(tr("cheat.hit_count"))
         chk_hit.setToolTip(tr("cheat.hit_count_tip"))
         chk_hit.setChecked(True)
-        chk_hit.setStyleSheet("font-size:12px; color:#ff9eb0;")
 
         hp_lbl = QLabel(tr("cheat.hp"))
-        hp_lbl.setStyleSheet("font-size:11.5px; color:#9fa8c7;")
+        hp_lbl.setStyleSheet("font-size:12px; color:#6d655d;")
         self.lbl_hp = hp_lbl
         ed_hp = QLineEdit()
         ed_hp.setPlaceholderText("∞")
         ed_hp.setValidator(QIntValidator(0, 999, ed_hp))
         ed_hp.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ed_hp.setFixedWidth(44)
-        ed_hp.setFixedHeight(22)
-        ed_hp.setStyleSheet(
-            "background:#141620; color:#ffd0da; border:1px solid #484e68; "
-            "font-family:Consolas,monospace; font-size:11.5px; padding:1px 3px;"
-        )
+        ed_hp.setFixedHeight(24)
         ed_hp.setToolTip(tr("cheat.hp_tip"))
 
         sw = PixelSwitch(checked=True, crimson=True)
         sw.setToolTip(tr("cheat.god_tip"))
 
-        def sync_style(state: bool):
-            row.setProperty("godActive", state)
-            row.style().unpolish(row)
-            row.style().polish(row)
-
-        sw.toggledState.connect(sync_style)
-        sync_style(True)
-
-        hl.addWidget(ico)
-        hl.addWidget(key)
-        hl.addWidget(t_lbl, 1)
+        hl.addLayout(col, 1)
         hl.addWidget(chk_hit)
         hl.addWidget(hp_lbl)
         hl.addWidget(ed_hp)
@@ -1408,169 +1469,62 @@ class TrainerWindow(QMainWindow):
         parent_layout.addWidget(row)
         return sw, chk_hit, ed_hp
 
-    def _add_rapid_row(self, parent_layout):
-        row = QFrame(objectName="cheatRow")
-        row.setFixedHeight(38)
-        hl = QHBoxLayout(row)
-        hl.setContentsMargins(8, 4, 9, 4)
-        hl.setSpacing(6)
-
-        ico = QLabel()
-        ico.setPixmap(pixel_pixmap("bolt", 1))
-        ico.setFixedSize(18, 18)
-        ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        key = PixelKeycap("End", "crimson")
-
-        t_lbl = QLabel(tr("cheat.rapid"))
-        t_lbl.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
-        self.lbl_rapid = t_lbl
-
-        lbl_rate = QLabel(tr("cheat.interval"))
-        lbl_rate.setStyleSheet("font-size:11.5px; color:#9fa8c7;")
-        self.lbl_rf_rate = lbl_rate
-        spn_rf = QSpinBox()
-        spn_rf.setRange(1, 60)
-        spn_rf.setValue(4)
-        spn_rf.setSuffix(tr("cheat.frames"))
-        spn_rf.setFixedWidth(58)
-        spn_rf.setFixedHeight(22)
-        spn_rf.setStyleSheet(
-            "background:#141620; color:#ffd0da; border:1px solid #484e68; "
-            "font-family:Consolas,monospace; font-size:11px; padding:1px 3px;"
-        )
-        spn_rf.setToolTip(tr("cheat.rapid_int_tip"))
-
-        sw = PixelSwitch(checked=False, crimson=False)
-        sw.setToolTip(tr("cheat.rapid_tip"))
-
-        def sync_style(state: bool):
-            row.setProperty("active", state)
-            row.style().unpolish(row)
-            row.style().polish(row)
-
-        sw.toggledState.connect(sync_style)
-        sync_style(False)
-
-        hl.addWidget(ico)
-        hl.addWidget(key)
-        hl.addWidget(t_lbl, 1)
-        hl.addWidget(lbl_rate)
-        hl.addWidget(spn_rf)
-        hl.addWidget(sw)
-        parent_layout.addWidget(row)
-        return sw, spn_rf
-
     def _add_hud_row(self, parent_layout):
-        row = QFrame(objectName="cheatRow")
-        row.setFixedHeight(38)
+        row = QWidget()
+        row.setFixedHeight(50)
         hl = QHBoxLayout(row)
-        hl.setContentsMargins(8, 4, 9, 4)
-        hl.setSpacing(6)
+        hl.setContentsMargins(0, 6, 0, 6)
+        hl.setSpacing(8)
 
-        ico = QLabel()
-        ico.setPixmap(pixel_pixmap("hud", 1))
-        ico.setFixedSize(18, 18)
-        ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        key = PixelKeycap("F9", "neutral")
-
+        col = QVBoxLayout()
+        col.setSpacing(1)
         t_lbl = QLabel("HUD")
-        t_lbl.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
+        t_lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
+        sub = QLabel("F9 · F12")
+        sub.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
+        col.addWidget(t_lbl)
+        col.addWidget(sub)
 
         chk_timer = QCheckBox(tr("cheat.timer_f12"))
         chk_timer.setToolTip(tr("cheat.timer_tip"))
         chk_timer.setChecked(False)
-        chk_timer.setStyleSheet("font-size:12px; color:#6df2e6;")
 
-        btn_splits = QPushButton(tr("cheat.splits_btn"))
-        btn_splits.setFixedHeight(22)
-        btn_splits.setStyleSheet("font-size:11px; min-height:18px; padding:1px 7px;")
+        btn_splits = QPushButton(tr("cheat.splits_btn"), objectName="quietMiniBtn")
+        btn_splits.setFixedHeight(24)
         btn_splits.setToolTip(tr("cheat.splits_tip"))
         btn_splits.clicked.connect(self._open_splits)
 
         sw = PixelSwitch(checked=False, crimson=False)
         sw.setToolTip(tr("cheat.hud_tip"))
 
-        def sync_style(state: bool):
-            row.setProperty("active", state)
-            row.style().unpolish(row)
-            row.style().polish(row)
-
-        sw.toggledState.connect(sync_style)
-        sync_style(False)
-
-        hl.addWidget(ico)
-        hl.addWidget(key)
-        hl.addWidget(t_lbl, 1)
+        hl.addLayout(col, 1)
         hl.addWidget(chk_timer)
         hl.addWidget(btn_splits)
         hl.addWidget(sw)
         parent_layout.addWidget(row)
         return sw, chk_timer, btn_splits
 
-    def _add_cheat_row(self, parent_layout, icon_name: str, key_text: str, key_tone: str,
-                       title: str, default_on: bool, crimson: bool = False) -> tuple[PixelSwitch, QLabel]:
-        row = QFrame(objectName="cheatRow")
-        row.setFixedHeight(38)
-        hl = QHBoxLayout(row)
-        hl.setContentsMargins(8, 4, 9, 4)
-        hl.setSpacing(8)
-
-        ico = QLabel()
-        ico.setPixmap(pixel_pixmap(icon_name, 1))
-        ico.setFixedSize(18, 18)
-        ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        key = PixelKeycap(key_text, key_tone)
-
-        t_lbl = QLabel(title)
-        t_lbl.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
-
-        sw = PixelSwitch(checked=default_on, crimson=crimson)
-        sw.setToolTip(tr("cheat.default_state_tip", key_text=key_text))
-
-        def sync_style(state: bool):
-            if crimson:
-                row.setProperty("godActive", state)
-            else:
-                row.setProperty("active", state)
-            row.style().unpolish(row)
-            row.style().polish(row)
-
-        sw.toggledState.connect(sync_style)
-        sync_style(default_on)
-
-        hl.addWidget(ico)
-        hl.addWidget(key)
-        hl.addWidget(t_lbl, 1)
-        hl.addWidget(sw)
-        parent_layout.addWidget(row)
-        return sw, t_lbl
-
     def _add_teleport_row(self, parent_layout) -> QButtonGroup:
-        row = QFrame(objectName="cheatRow")
-        row.setFixedHeight(38)
-        row.setProperty("active", True)
+        row = QWidget()
+        row.setFixedHeight(50)
         hl = QHBoxLayout(row)
-        hl.setContentsMargins(8, 4, 9, 4)
+        hl.setContentsMargins(0, 6, 0, 6)
         hl.setSpacing(8)
 
-        ico = QLabel()
-        ico.setPixmap(pixel_pixmap("bolt", 1))
-        ico.setFixedSize(18, 18)
-        ico.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        key = PixelKeycap("TP", "cyan")
+        col = QVBoxLayout()
+        col.setSpacing(1)
+        t_lbl = QLabel(tr("cheat.tp"))
+        t_lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
+        self.lbl_tp = t_lbl
+        key = QLabel("Shift+F3")
+        key.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
         key.setToolTip(tr("cheat.tp_tip"))
         self.key_tp = key
-
-        t_lbl = QLabel(tr("cheat.tp"))
-        t_lbl.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
-        self.lbl_tp = t_lbl
+        col.addWidget(t_lbl)
+        col.addWidget(key)
 
         seg_box = QHBoxLayout()
-        seg_box.setSpacing(2)
+        seg_box.setSpacing(4)
         group = QButtonGroup(self)
         group.setExclusive(True)
         for idx, (label, val) in enumerate((
@@ -1586,9 +1540,7 @@ class TrainerWindow(QMainWindow):
             group.addButton(b, idx)
             seg_box.addWidget(b)
 
-        hl.addWidget(ico)
-        hl.addWidget(key)
-        hl.addWidget(t_lbl, 1)
+        hl.addLayout(col, 1)
         hl.addLayout(seg_box)
         parent_layout.addWidget(row)
         return group
@@ -1606,6 +1558,7 @@ class TrainerWindow(QMainWindow):
         self.chk_aux.setEnabled(patchable)
         self.btn_gen_only.setEnabled(patchable)
         self.btn_launch.setEnabled(patchable)
+        self.btn_launch.setIcon(nav_icon("play", "#fffcf9" if patchable else "#9e958b", 11))
         self.btn_saves.setEnabled(patchable)
         self.btn_override.setEnabled(patchable)
         self.runner_mode.setEnabled(patchable)
@@ -1656,6 +1609,17 @@ class TrainerWindow(QMainWindow):
         self.btn_update.setToolTip(tr("trainer.update_tip"))
         self.tab_trainer.setText(tr("tab.trainer"))
         self.tab_library.setText(tr("tab.library"))
+        self.tab_settings.setText(tr("tab.settings"))
+        self.lbl_settings_hdr.setText(tr("tab.settings"))
+        self.lbl_set_lang.setText(tr("settings.lang"))
+        self.lbl_set_keys.setText(tr("settings.keys_title"))
+        self.lbl_set_keys_sub.setText(tr("settings.keys_sub"))
+        self.lbl_set_rf.setText(tr("settings.rapid_title"))
+        self.lbl_set_ovr.setText(tr("settings.override_title"))
+        self.lbl_set_ovr_sub.setText(tr("settings.override_sub"))
+        self.lbl_set_exp.setText(tr("settings.export_title"))
+        self.lbl_set_upd.setText(tr("settings.update_title"))
+        self.btn_override.setText(tr("settings.open_btn"))
         if not self._meta:
             self.lbl_game.setText(tr("trainer.drop_hint"))
             self.lbl_status.setText(tr("common.not_loaded"))
@@ -2138,13 +2102,13 @@ class TrainerWindow(QMainWindow):
         if connected:
             self.lbl_live_dot.setText(tr("live.connected"))
             self.lbl_live_dot.setStyleSheet(
-                "font-family:Consolas,monospace; font-size:11px; font-weight:bold; color:#6df2e6;"
+                "font-size:11.5px; font-weight:600; color:#388e55;"
             )
             self.lbl_live_room.setText(tr("live.connected_hint"))
         else:
             self.lbl_live_dot.setText(tr("live.standby"))
             self.lbl_live_dot.setStyleSheet(
-                "font-family:Consolas,monospace; font-size:11px; font-weight:bold; color:#7a829e;"
+                "font-size:11.5px; font-weight:600; color:#8c847a;"
             )
             self.lbl_live_room.setText(tr("live.standby_hint"))
             self.lbl_live_hit.setText("HIT 0")

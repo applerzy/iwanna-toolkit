@@ -80,9 +80,9 @@ class SplitsWindow(QMainWindow):
         hl.setContentsMargins(10, 7, 10, 7)
         hl.setSpacing(2)
         self.lbl_game = QLabel(tr("common.not_loaded_game"))
-        self.lbl_game.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
+        self.lbl_game.setStyleSheet("font-weight:bold; font-size:13px; color:#23201e;")
         self.lbl_pb = QLabel("PB: --:--.--  ·  SoB: --:--.--")
-        self.lbl_pb.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#929cb8;")
+        self.lbl_pb.setStyleSheet("font-family:Consolas,monospace; font-size:11px; color:#857c72;")
         hl.addWidget(self.lbl_game)
         hl.addWidget(self.lbl_pb)
         lay.addWidget(hdr)
@@ -95,8 +95,8 @@ class SplitsWindow(QMainWindow):
         self.table.setSelectionMode(QTableWidget.SelectionMode.NoSelection)
         self.table.setShowGrid(False)
         self.table.setStyleSheet(
-            "QTableWidget { background:#11131b; border:1px solid #353b52; font-family:Consolas,monospace; font-size:11.5px; color:#d8def0; }"
-            "QHeaderView::section { background:#1a1d29; color:#8f9ab8; border:none; border-bottom:1px solid #353b52; padding:4px 6px; font-size:11px; }"
+            "QTableWidget { background:#fbf9f5; border:1px solid #e4ddd2; border-radius:6px; font-family:Consolas,monospace; font-size:11.5px; color:#23201e; }"
+            "QHeaderView::section { background:#f1ede6; color:#6d655d; border:none; border-bottom:1px solid #e4ddd2; padding:4px 6px; font-size:11px; }"
         )
         hh = self.table.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
@@ -113,13 +113,13 @@ class SplitsWindow(QMainWindow):
         self.lbl_total = QLabel("00:00.00")
         self.lbl_total.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.lbl_total.setStyleSheet(
-            "font-family:Consolas,monospace; font-size:30px; font-weight:bold; color:#58e88a;"
+            "font-family:Consolas,monospace; font-size:30px; font-weight:bold; color:#2f7d4b;"
         )
         sub_row = QHBoxLayout()
         self.lbl_cur_name = QLabel(tr("splits.cur_seg", name="—"))
-        self.lbl_cur_name.setStyleSheet("font-size:11.5px; color:#96a0bf;")
+        self.lbl_cur_name.setStyleSheet("font-size:11.5px; color:#857c72;")
         self.lbl_seg = QLabel("00:00.00")
-        self.lbl_seg.setStyleSheet("font-family:Consolas,monospace; font-size:14px; font-weight:bold; color:#6df2e6;")
+        self.lbl_seg.setStyleSheet("font-family:Consolas,monospace; font-size:14px; font-weight:bold; color:#b5283d;")
         sub_row.addWidget(self.lbl_cur_name, 1)
         sub_row.addWidget(self.lbl_seg)
         cl.addWidget(self.lbl_total)
@@ -277,23 +277,23 @@ class SplitsWindow(QMainWindow):
             if sp["delta"] is not None:
                 it_delta = QTableWidgetItem(format_delta(sp["delta"]))
                 if sp["gold"]:
-                    it_delta.setForeground(QColor("#ffd454"))
+                    it_delta.setForeground(QColor("#b06810"))
                 elif sp["delta"] <= 0:
-                    it_delta.setForeground(QColor("#58e88a"))
+                    it_delta.setForeground(QColor("#2f7d4b"))
                 else:
-                    it_delta.setForeground(QColor("#ff6878"))
+                    it_delta.setForeground(QColor("#c53549"))
             elif sp["gold"]:
                 it_delta = QTableWidgetItem("GOLD")
-                it_delta.setForeground(QColor("#ffd454"))
+                it_delta.setForeground(QColor("#b06810"))
             else:
                 it_delta = QTableWidgetItem(format_time(sp["seg"]))
-                it_delta.setForeground(QColor("#8c96b8"))
+                it_delta.setForeground(QColor("#8c847a"))
             it_delta.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
             it_cum = QTableWidgetItem(format_time(sp["cum"]))
             it_cum.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             if sp["gold"]:
-                it_cum.setForeground(QColor("#ffd454"))
+                it_cum.setForeground(QColor("#b06810"))
 
             self.table.setItem(row, 0, it_name)
             self.table.setItem(row, 1, it_delta)
@@ -307,11 +307,11 @@ class SplitsWindow(QMainWindow):
         self.lbl_seg.setText(format_time(self._room_sec))
         self.lbl_cur_name.setText(tr("splits.cur_seg", name=self._cur_room_name or "—"))
         if self._running:
-            col = "#58e88a"
+            col = "#2f7d4b"
             if self._pb_total is not None and self._total_sec > self._pb_total:
-                col = "#ff6878"
+                col = "#c53549"
         else:
-            col = "#a8b2d1"
+            col = "#6d655d"
         self.lbl_total.setStyleSheet(
             f"font-family:Consolas,monospace; font-size:30px; font-weight:bold; color:{col};"
         )

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-APP_VERSION = "v1.0.1"
+APP_VERSION = "v1.1.0"
 
 LANGUAGES: tuple[tuple[str, str], ...] = (
     ("zh", "中文"),
@@ -865,6 +865,16 @@ _STRINGS: dict[str, dict[str, str]] = {
     # ---- Top Navigation Tabs & Update Button ----
     "tab.trainer": {"zh": "练习工具", "en": "Trainer", "ja": "練習ツール"},
     "tab.library": {"zh": "游戏下载库", "en": "Game Library", "ja": "ゲームDL"},
+    "tab.settings": {"zh": "键位与设置", "en": "Settings", "ja": "設定"},
+    "settings.lang": {"zh": "界面语言", "en": "Language", "ja": "表示言語"},
+    "settings.keys_title": {"zh": "改键、单像素微移与一键 JC / BH", "en": "Keybinds, 1px Nudge & 1-Key JC/BH", "ja": "キー設定・1px微移動・ワンキーJC/BH"},
+    "settings.keys_sub": {"zh": "自定义额外按键、A/D 微移与全局暂停键", "en": "Extra bindings, A/D nudge, and pause key", "ja": "追加キー、A/D微移動、一時停止キーを変更"},
+    "settings.rapid_title": {"zh": "长按连射间隔", "en": "Rapid Fire Interval", "ja": "連射間隔"},
+    "settings.override_title": {"zh": "高级识别覆盖", "en": "Detection Overrides", "ja": "自動検出の上書き"},
+    "settings.override_sub": {"zh": "手动指定玩家对象、死亡脚本或存档脚本", "en": "Manually pick player object, death or save script", "ja": "プレイヤー・死亡・セーブスクリプトを手動指定"},
+    "settings.export_title": {"zh": "导出补丁副本", "en": "Export Patched Copy", "ja": "パッチ済みを書き出し"},
+    "settings.update_title": {"zh": "版本与更新", "en": "Version & Updates", "ja": "バージョンと更新"},
+    "settings.open_btn": {"zh": "配置…", "en": "Configure…", "ja": "設定…"},
     "tab.df": {"zh": "Delicious Fruit", "en": "Delicious Fruit", "ja": "Delicious Fruit"},
     "tab.archive": {"zh": "Fangame Archive", "en": "Fangame Archive", "ja": "Fangame Archive"},
     "lib.source_label": {"zh": "数据源:", "en": "Source:", "ja": "ソース:"},

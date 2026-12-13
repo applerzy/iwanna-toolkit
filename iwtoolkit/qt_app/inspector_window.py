@@ -404,7 +404,7 @@ class InspectorWindow(QMainWindow):
         tb.addWidget(logo)
 
         self.lbl_game = QLabel(tr("common.not_loaded_game"))
-        self.lbl_game.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
+        self.lbl_game.setStyleSheet("font-weight:bold; font-size:13px; color:#23201e;")
         tb.addWidget(self.lbl_game)
 
         self.lbl_badge = QLabel("IDLE", objectName="engineBadge")
@@ -426,7 +426,7 @@ class InspectorWindow(QMainWindow):
             tb.addWidget(b)
 
         self.lbl_zoom = QLabel("100%")
-        self.lbl_zoom.setStyleSheet("font-family:Consolas,monospace; color:#4be3d6; min-width:44px;")
+        self.lbl_zoom.setStyleSheet("font-family:Consolas,monospace; color:#b5283d; min-width:44px;")
         tb.addWidget(self.lbl_zoom)
 
         tb.addSpacing(8)
@@ -511,9 +511,9 @@ class InspectorWindow(QMainWindow):
         map_foot = QHBoxLayout()
         map_foot.setContentsMargins(4, 2, 4, 2)
         self.lbl_coords = QLabel(tr("insp.coords_empty"))
-        self.lbl_coords.setStyleSheet("font-family:Consolas,monospace; color:#4be3d6; font-size:12px;")
+        self.lbl_coords.setStyleSheet("font-family:Consolas,monospace; color:#b5283d; font-size:12px;")
         self.lbl_room_meta = QLabel(tr("insp.select_room_hint"))
-        self.lbl_room_meta.setStyleSheet("color:#9ba3bf; font-size:12px;")
+        self.lbl_room_meta.setStyleSheet("color:#756d65; font-size:12px;")
         map_foot.addWidget(self.lbl_coords)
         map_foot.addSpacing(12)
         map_foot.addWidget(self.lbl_room_meta, 1)
@@ -527,7 +527,7 @@ class InspectorWindow(QMainWindow):
 
         head_row = QHBoxLayout()
         self.lbl_inspect_title = QLabel(tr("insp.props_header"))
-        self.lbl_inspect_title.setStyleSheet("font-weight:bold; font-size:13px; color:#ffffff;")
+        self.lbl_inspect_title.setStyleSheet("font-weight:bold; font-size:13px; color:#23201e;")
         self.btn_play_tl = QPushButton(tr("insp.play_frame"), objectName="btnInspector")
         self.btn_play_tl.setFixedHeight(24)
         self.btn_play_tl.setStyleSheet("font-size:11px; min-height:20px; padding:2px 8px;")
@@ -543,7 +543,7 @@ class InspectorWindow(QMainWindow):
 
         self.lbl_inspect_sub = QLabel("")
         self.lbl_inspect_sub.setWordWrap(True)
-        self.lbl_inspect_sub.setStyleSheet("font-family:Consolas,monospace; color:#9ba3bf; font-size:11.5px;")
+        self.lbl_inspect_sub.setStyleSheet("font-family:Consolas,monospace; color:#756d65; font-size:11.5px;")
         rl.addWidget(self.lbl_inspect_sub)
 
         self.event_list = QListWidget()
@@ -574,7 +574,7 @@ class InspectorWindow(QMainWindow):
         sl = QHBoxLayout(status)
         sl.setContentsMargins(8, 4, 8, 4)
         self.lbl_status = QLabel(tr("common.ready"))
-        self.lbl_status.setStyleSheet("color:#8f96b3; font-size:12px;")
+        self.lbl_status.setStyleSheet("color:#857c72; font-size:12px;")
         sl.addWidget(self.lbl_status, 1)
         outer.addWidget(status)
 
