@@ -5,113 +5,89 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/applerzy/iwanna-toolkit/releases/latest">Download Latest</a> ·
-  <a href="COMPATIBILITY.md">Compatibility Report</a> ·
+  <a href="https://github.com/applerzy/iwanna-toolkit/releases/latest">Download</a> ·
+  <a href="COMPATIBILITY.md">Compatibility</a> ·
   <a href="UserGuide_EN.txt">User Guide</a> ·
-  <a href="https://github.com/applerzy/iwanna-toolkit/issues">Report Issue</a>
+  <a href="https://github.com/applerzy/iwanna-toolkit/issues">Issues</a>
 </p>
 
-A **zero per-game hardcoding**, general-purpose practice, MAME-style full save-state, room viewer, and game-library tool for *I Wanna* fangames (Windows 10 / 11 64-bit, live Simplified Chinese / English / Japanese UI switching).
+A general-purpose practice tool for *I Wanna* fangames on Windows 10/11 (64-bit). No per-game setup needed, with live Simplified Chinese / English / Japanese UI switching.
 
-> **Portable Download**: Grab the standalone `i wanna toolkit.exe` (~30 MB, no installation required) or the `.zip` bundle with trilingual guides from **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)**.
+Grab `i wanna toolkit.exe` (~30 MB, portable) or the `.zip` archive with guides from **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)**.
 
----
+## Features
 
-## Key Features
+- **Pause & Full Save-States**: Press `P` to freeze visuals, bullets, timers, and BGM together. Use `F7` to save, `F8` to reload with the same RNG, and `Shift+F8` to reload with re-rolled RNG. Keeps up to 50 screenshot slots, and you can cold-boot straight back into any saved slot after closing the game.
+- **Practice Assists**: Live toggles for god mode, limited-hit shield, hit counter, infinite jump, hold-to-rapid-fire, mouse teleport, hidden spike / fake wall reveal, speed control, ±5s timeline seek, room warp, and splits. Also supports extra keybinds, 1px nudge (`A`/`D`), and 1-key JC / BH.
+- **Room Viewer & Direct Warp**: Browse maps, objects, scripts, and timelines, start directly in any room, or export sprites and audio.
+- **Built-in Game Library**: Browse Fangame Archive and Delicious Fruit, filter and read reviews, download with multi-threaded Range requests, extract automatically, and load right into practice.
+- **Isolated Runs & Updates**: Patched copies and practice saves stay in separate directories so your original games and real saves are left alone. Includes built-in update checks via GitHub Releases.
 
-- **Full-Frame Save-States & Cross-Process Cold-Boot Loading**
-  - `P` freezes and resumes visuals, bullets, timers, and background music together.
-  - `F7` saves full runtime state; `F8` reloads with original RNG; `Shift+F8` reloads and re-rolls subsequent RNG.
-  - Manage up to **50 screenshot-backed slots**, and cold-boot directly into any saved slot even after closing and restarting the game.
-- **Complete Practice Assist Suite**
-  - Live toggles: God Mode / limited-hit shield, hit counter, infinite jump, hold-to-rapid-fire, mouse teleport, hidden spike & fake wall reveal, speed control, ±5s timeline seek, room switching, and speedrun splits.
-  - Key customization: extra bindings, 1px nudge (`A`/`D`), 1-key JC / BH, and custom pause key.
-- **Room Viewer & Direct Room Warp**
-  - Browse room maps, objects, scripts, and timelines visually; warp directly into any room to practice or export sprites and audio.
-- **Built-in Game Library**
-  - Switch between **Fangame Archive** and **Delicious Fruit**, filter by rating/difficulty/year/tags, read community reviews, accelerate downloads with multi-threaded HTTP Range requests, safely extract archives, and load into practice in one click.
-- **Safe Isolation & Update Checks**
-  - Runs patched copies and practice saves in isolated directories without modifying original executables or real saves. Includes built-in GitHub Releases update checking.
+## Compatibility
 
----
+See [COMPATIBILITY.md](COMPATIBILITY.md) for batch test numbers and known limitations.
 
-## Compatibility Overview
-
-Verified across 1,086 real-process automated runs from three fangame libraries—see **[COMPATIBILITY.md](COMPATIBILITY.md)** for detailed metrics and boundaries:
-
-| Engine / Runtime | Room Viewer & Export | Practice Assists | Full Save-State / Cold-Boot |
+| Engine | Room Viewer / Export | Practice Assists | Full Save-State / Cold-Boot |
 | --- | :---: | :---: | :---: |
-| **GM8.0 / GM8.1** | Supported | Supported | Supported (bundled modified OpenGMK) |
-| **GM8.2 (Renex)** | Supported | Supported | Most supported (physics/custom shaders auto-route to native runner) |
-| **GMS 1.4 / 2.0 (VM)** | Supported | Supported | Supported (with dynamic DS tracking & Win11 stutter fix) |
-| **GMS 2.3+ (ACRV) / YYC** | Supported | Not yet | Not yet |
-| **Non-GameMaker Engines** | Auto-detected | Unsupported | Unsupported |
+| **GM8.0 / 8.1** | Yes | Yes | Yes (bundled OpenGMK) |
+| **GM8.2 (Renex)** | Yes | Yes | Most (physics/custom shaders use original runner) |
+| **GMS 1.4 / 2.0 (VM)** | Yes | Yes | Yes |
+| **GMS 2.3+ (ACRV) / YYC** | Yes | No | No |
+| **Other Engines** | Detected | No | No |
 
----
-
-## Common Hotkeys
+## Hotkeys
 
 | Hotkey | Action |
 | --- | --- |
-| `P` | Global pause / resume |
+| `P` | Pause / Resume |
 | `F7` | Save full state & screenshot |
-| `F8` / `Shift + F8` | Load slot (original RNG / re-roll RNG) |
-| `F1` / `Shift + F1` | Toggle God Mode (enter HP for limited-hit shield) |
+| `F8` / `Shift + F8` | Load slot (same RNG / re-roll RNG) |
+| `F1` / `Shift + F1` | Toggle god mode (enter HP for shield mode) |
 | `F10` / `Shift + F10` | Reset hits & refill shield / Toggle hit counter |
-| `Insert` / `End` | Toggle Infinite Jump / Rapid Fire |
-| `Shift + F3` / `F3` | Toggle Mouse Teleport / Reveal hidden traps |
+| `Insert` / `End` | Toggle infinite jump / rapid fire |
+| `Shift + F3` / `F3` | Toggle mouse teleport / reveal hidden traps |
 | `F5` / `F6` | Slow down / Speed up (hold `Shift` for 1x) |
 | `[` / `]` | Seek timeline -5s / +5s |
-| `PgUp` / `PgDn` / `Home` | Previous / Next room / Return to start room |
-| `F9` / `F12` | Toggle status HUD / Timer |
+| `PgUp` / `PgDn` / `Home` | Previous / Next / Start room |
+| `F9` / `F12` | Toggle status HUD / timer |
 
-See [UserGuide_EN.txt](UserGuide_EN.txt) ([简体中文](使用说明.txt) / [日本語](UserGuide_JA.txt)) for full usage notes.
+Full guide: [UserGuide_EN.txt](UserGuide_EN.txt) ([简体中文](使用说明.txt) / [日本語](UserGuide_JA.txt)).
 
----
+## Notes Before Use
 
-## Stance Before Use
+- For personal practice and study only. Do not submit footage using assists, speed changes, or save-states as legitimate clears or deathless runs.
+- Respect fangame creators: do not redistribute or spoil maps, scripts, or assets viewed in the tool.
+- Even though practice saves are isolated, backing up important saves is always a good idea.
 
-- **Personal practice & research only**: Do not pass off footage using god mode, assists, speed changes, or save-states as legitimate clears, deathless runs, or first clears (a practice watermark is displayed in the bottom-right corner).
-- **Respect creators**: Bypassing packers or anti-decompilation protections is not encouraged. Do not copy, redistribute, or spoil maps, scripts, or assets viewed in the inspector.
-- **Keep backups**: Although original files and real saves are isolated by design, keeping regular backups of important saves is always recommended.
+## Build From Source
 
----
-
-## Building & Testing From Source
-
-### Prerequisites
-- Windows 10 / 11 64-bit, Python 3.12+
-- Only if compiling the bundled OpenGMK runner: Rust (`stable-x86_64-pc-windows-msvc`), Visual Studio C++ Build Tools (x64), and CMake
-
-### Setup, Test & Build
+Requires Windows 64-bit and Python 3.12+. Building the bundled GM8 runner also requires Rust (`stable-x86_64-pc-windows-msvc`), Visual Studio C++ Build Tools (x64), and CMake.
 
 ```powershell
 # 1. Install dependencies & build optional C accelerator
 pip install -r requirements.txt setuptools
 python setup.py build_ext --inplace
 
-# 2. Run public unit tests (tests requiring local game samples skip automatically)
+# 2. Run unit tests (sample-dependent tests skip automatically)
 $env:QT_QPA_PLATFORM = "offscreen"
 python -B -m unittest discover -s tests -v
 Remove-Item Env:QT_QPA_PLATFORM -ErrorAction SilentlyContinue
 
-# 3. Build modified OpenGMK runner (for GM8 full save-states)
+# 3. Build modified OpenGMK runner
 cd third_party\opengmk
 $env:CMAKE_GENERATOR = "NMake Makefiles"
 cargo build --release --locked -p gm8emulator
 Copy-Item target\release\gm8emulator.exe ..\..\iwtoolkit\gm8\runner\gm8emulator.exe -Force
 cd ..\..
 
-# 4. Launch GUI or package lean single-file EXE (requires pyinstaller)
+# 4. Run or package (packaging requires pyinstaller)
 python -m iwtoolkit.qt_app.main
 pyinstaller --noconfirm --clean "packaging\i wanna toolkit.spec"
 ```
 
----
+## License
 
-## License & Acknowledgments
+Licensed under **GPL-2.0** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Released under the **GNU General Public License v2.0 (GPL-2.0)** — see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-- Special thanks to **OpenGMK / gm8emulator** (full modified Rust source included in `third_party/opengmk/`).
-- Bug reports and compatibility feedback are welcome via [GitHub Issues](https://github.com/applerzy/iwanna-toolkit/issues) (please include the game title, version, room name, and error screenshot).
+- Thanks to **OpenGMK / gm8emulator** (modified source is in `third_party/opengmk/`).
+- Found a crash or bug? Open an [Issue](https://github.com/applerzy/iwanna-toolkit/issues) with the game name, version, room, and a screenshot of the error.
