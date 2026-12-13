@@ -15,6 +15,18 @@ I Wanna 系ゲーム向けの汎用練習ツールです（Windows 10/11 64bit �
 
 **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)** から `i wanna toolkit.exe`（約 30 MB・インストール不要）またはガイド同梱の `.zip` をダウンロードして使えます。
 
+<p align="center">
+  <img src="docs/media/ui_main.png" alt="i wanna toolkit メイン画面" width="620" />
+</p>
+
+## 動作デモ
+
+> 練習機能の紹介として *I Wanna Be The LoveTrap* を使用しています。
+
+| 一時停止（`P`）・保存（`F7`）・元乱数読込（`F8`）・乱数再抽選（`Shift+F8`） | ゲーム終了後の再起動・スロット #1 直接ロード |
+| :---: | :---: |
+| ![一時停止と完全ステートセーブ](docs/media/demo_pause_savestate.gif) | ![再起動後の直接ロード](docs/media/demo_cold_boot.gif) |
+
 ## できること
 
 - **一時停止と完全ステートセーブ**：`P` で画面・弾幕・タイマー・BGM をまとめて一時停止。`F7` で保存、`F8` で元乱数のまま読込、`Shift+F8` で後続乱数を再抽選。スクリーンショット付きで最大 50 スロット保存でき、ゲームを閉じても再起動後にそのまま読み込めます。

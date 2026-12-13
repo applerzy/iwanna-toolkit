@@ -15,6 +15,18 @@ A general-purpose practice tool for *I Wanna* fangames on Windows 10/11 (64-bit)
 
 Grab `i wanna toolkit.exe` (~30 MB, portable) or the `.zip` archive with guides from **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)**.
 
+<p align="center">
+  <img src="docs/media/ui_main.png" alt="i wanna toolkit main window" width="620" />
+</p>
+
+## Demo
+
+> Captured in *I Wanna Be The LoveTrap* for practice tool demonstration.
+
+| Pause (`P`), Save (`F7`), Reload (`F8`) & Re-roll RNG (`Shift+F8`) | Cold-Boot Direct Load After Restart |
+| :---: | :---: |
+| ![Pause and full save-state demo](docs/media/demo_pause_savestate.gif) | ![Cold-boot slot load demo](docs/media/demo_cold_boot.gif) |
+
 ## Features
 
 - **Pause & Full Save-States**: Press `P` to freeze visuals, bullets, timers, and BGM together. Use `F7` to save, `F8` to reload with the same RNG, and `Shift+F8` to reload with re-rolled RNG. Keeps up to 50 screenshot slots, and you can cold-boot straight back into any saved slot after closing the game.

@@ -15,6 +15,18 @@
 
 去 **[Releases](https://github.com/applerzy/iwanna-toolkit/releases/latest)** 下载 `i wanna toolkit.exe`（约 30 MB）就能直接用，不用安装；也可以下同版本的 `.zip` 压缩包（附三语说明）。
 
+<p align="center">
+  <img src="docs/media/ui_main.png" alt="i wanna toolkit 主界面" width="620" />
+</p>
+
+## 实机演示
+
+> 演示画面使用 *I Wanna Be The LoveTrap*（仅用于展示练习与回档功能）。
+
+| 暂停（`P`）、存档（`F7`）、原随机读档（`F8`）与重抽随机（`Shift+F8`） | 关游戏重开 · 冷启动直读槽位 #1 |
+| :---: | :---: |
+| ![暂停与完整回档](docs/media/demo_pause_savestate.gif) | ![冷启动直读](docs/media/demo_cold_boot.gif) |
+
 ## 能做什么
 
 - **随时暂停和完整回档**：按 `P` 暂停，`F7` 存档，`F8` 按原随机读档，`Shift+F8` 读档并重抽后续随机。画面、弹幕、计时器和音乐会一起定格和还原，最多存 50 个带截图的档，关掉游戏重开也能直接读。
