@@ -842,7 +842,7 @@ class ReleaseRegressions(unittest.TestCase):
         from iwtoolkit.web.server import publish_files
 
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             stage1, stage2, out = root / "stage1", root / "stage2", root / "out"
             stage1.mkdir()
             (stage1 / "game_iwmod.exe").write_bytes(b"exe_v1")
@@ -884,7 +884,7 @@ class ReleaseRegressions(unittest.TestCase):
         from iwtoolkit.web.server import publish_files
 
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve()
             # GMS payload refreshes options.ini even with preserve_existing_aux=True.
             s1, s2, out_gms = root / "gms1", root / "gms2", root / "out_gms"
             s1.mkdir(); s2.mkdir()
