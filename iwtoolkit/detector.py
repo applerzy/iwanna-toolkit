@@ -20,6 +20,7 @@ UNITY_CRASH_HANDLERS = ("UnityCrashHandler64.exe", "UnityCrashHandler32.exe")
 HELPERS = {"bGM.exe".casefold(), "7z.exe", "makebackup.exe", "开始游戏.exe", "启动游戏.exe",
            *(name.casefold() for name in UNITY_CRASH_HANDLERS)}
 RECOGNIZED_ENGINES = {
+    "gm7": "Game Maker 7.0",
     "godot": "Godot", "unity": "Unity", "nwjs": "NW.js / 网页封装", "custom_iw": "非 GameMaker 独立引擎",
 }
 UPX_MESSAGE = "疑似含 UPX 加壳保护，请尝试选择游戏目录中的其他主程序或 data.win。"
@@ -40,7 +41,7 @@ IFF_HEADER = re.compile(rb"FORM....GEN8", re.S)
 
 def recognition_message(engine):
     name = RECOGNIZED_ENGINES[engine]
-    if engine == "custom_iw":
+    if engine in ("gm7", "custom_iw"):
         description = name
     elif engine == "nwjs":
         description = f"{name}引擎（非 GameMaker）"
@@ -319,6 +320,10 @@ def inspect_file(path):
         start = header.header if isinstance(header, Antidec) else header[0] if engine == "gm81" else header
         return GameSource(path, engine, start, len(data) - start, upx=upx, protection=protection)
     if path.suffix.casefold() == ".exe":
+        # Legacy GM7 Delphi runners put the 1234321 / 700 header after a variable overlay prefix.
+        if (overlay and rb"Game Maker\Version 7\Preferences" in data[:overlay]
+                and data.find(b"\x91\xd5\x12\x00\xbc\x02\x00\x00", overlay) >= 0):
+            return GameSource(path, "gm7")
         if (any(marker in data for marker in INSTALLER_MARKERS)
                 or (overlay and data.startswith(b"7z\xbc\xaf\x27\x1c", overlay))):
             return GameSource(path, installer=True)

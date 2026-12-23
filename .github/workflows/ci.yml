@@ -57,7 +57,7 @@ jobs:
         working-directory: third_party/opengmk
         env:
           CMAKE_GENERATOR: NMake Makefiles
-        run: cargo build --release --locked -p gm8emulator
+        run: cargo +stable build --release --locked -p gm8emulator
       - name: Stage OpenGMK runner
         run: Copy-Item third_party/opengmk/target/release/gm8emulator.exe iwtoolkit/gm8/runner/gm8emulator.exe -Force
       - name: Package lean single-file EXE

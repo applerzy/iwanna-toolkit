@@ -43,6 +43,22 @@ def executable(overlay):
 
 
 class Beta02HardeningTests(unittest.TestCase):
+    def test_gm7_requires_runner_marker_and_matching_game_header(self):
+        marker = rb"Game Maker\Version 7\Preferences"
+        runner = bytearray(executable(b""))
+        runner[8:8 + len(marker)] = marker
+        with workspace_temp() as tmp:
+            game = Path(tmp) / "old.exe"
+            game.write_bytes(runner + bytes(48) + pack(1234321, 700, 0, 702))
+            source = detect(game)
+            self.assertEqual(source.engine, "gm7")
+            self.assertIn("Game Maker 7.0", ProjectEntry(source).status())
+            self.assertNotIn("非 GameMaker", ProjectEntry(source).status())
+            game.write_bytes(runner + pack(1234321, 600))
+            self.assertEqual(detect(game).engine, "unknown")
+            game.write_bytes(executable(pack(1234321, 700)))
+            self.assertEqual(detect(game).engine, "unknown")
+
     def test_game_win_requires_form_and_beats_invalid_data_win(self):
         with workspace_temp() as tmp:
             base = Path(tmp)

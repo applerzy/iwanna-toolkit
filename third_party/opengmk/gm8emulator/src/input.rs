@@ -1107,6 +1107,10 @@ pub struct Input {
     button_state: ArraySerde<bool, KEY_MAX>,
     button_state_press: ArraySerde<bool, KEY_MAX>,
     button_state_release: ArraySerde<bool, KEY_MAX>,
+    // Live physical sources aren't part of a saved game. Keep the logical
+    // binding chosen on key-down until that source is released.
+    #[serde(skip)]
+    held_keys: Vec<(u8, u8)>,
     mouse_position: (i32, i32),
     mouse_wheel: (bool, bool),
 
@@ -1126,6 +1130,7 @@ impl Input {
             button_state: ArraySerde([false; KEY_MAX]),
             button_state_press: ArraySerde([false; KEY_MAX]),
             button_state_release: ArraySerde([false; KEY_MAX]),
+            held_keys: Vec::new(),
             mouse_position: (0, 0),
             mouse_wheel: (false, false),
             key_current: 0,
@@ -1137,8 +1142,36 @@ impl Input {
         }
     }
 
+    fn mapped_key(&self, key: u8) -> u8 {
+        let mut mapped = self.button_remap[key as usize];
+        if mapped == key {
+            let group = match key {
+                0xa0 | 0xa1 => Button::Shift as u8,
+                0xa2 | 0xa3 => Button::Control as u8,
+                0xa4 | 0xa5 => Button::Alt as u8,
+                _ => return VK_FN_INPUT_REMAP[key as usize],
+            };
+            if self.button_remap[group as usize] != group {
+                mapped = self.button_remap[group as usize];
+            }
+        }
+        VK_FN_INPUT_REMAP[mapped as usize]
+    }
+
     pub fn button_press(&mut self, code: u8, store_cur_prev: bool) {
-        let code = VK_FN_INPUT_REMAP[code as usize];
+        let code = if store_cur_prev {
+            if self.held_keys.iter().any(|&(source, _)| source == code) {
+                return;
+            }
+            let mapped = self.mapped_key(code);
+            self.held_keys.push((code, mapped));
+            if self.button_state[mapped as usize] {
+                return;
+            }
+            mapped
+        } else {
+            code
+        };
         self.button_state[code as usize] = true;
         self.button_state_press[code as usize] = true;
         if store_cur_prev {
@@ -1148,7 +1181,18 @@ impl Input {
     }
 
     pub fn button_release(&mut self, code: u8, store_cur_prev: bool) {
-        let code = VK_FN_INPUT_REMAP[code as usize];
+        let code = if store_cur_prev {
+            let mapped = match self.held_keys.iter().position(|&(source, _)| source == code) {
+                Some(i) => self.held_keys.swap_remove(i).1,
+                None => self.mapped_key(code), // key held in a restored snapshot
+            };
+            if !self.button_state[mapped as usize] || self.held_keys.iter().any(|&(_, target)| target == mapped) {
+                return;
+            }
+            mapped
+        } else {
+            code
+        };
         self.button_state[code as usize] = false;
         self.button_state_release[code as usize] = true;
         if store_cur_prev && self.key_current == code {
@@ -1273,6 +1317,7 @@ impl Input {
             _ => (vk, vk),
         };
 
+        self.held_keys.retain(|&(_, target)| target != vk && target != vk2);
         self.button_state[vk as usize] = false;
         self.button_state_press[vk as usize] = false;
         self.button_state_release[vk as usize] = false;
@@ -1282,6 +1327,7 @@ impl Input {
     }
 
     pub fn keyboard_clear_all(&mut self) {
+        self.held_keys.clear();
         self.key_current = 0;
         self.key_previous = 0;
         // TODO: self.key_lastchar = 0;
@@ -1379,6 +1425,7 @@ impl Input {
     pub fn mouse_clear_all(&mut self) {
         self.mouse_current = 0;
         self.mouse_previous = 0;
+        self.mouse_wheel = (false, false);
         for button in &[Button::MouseLeft, Button::MouseRight, Button::MouseMiddle] {
             self.keyboard_clear(*button as u8);
         }
@@ -1466,8 +1513,111 @@ impl Input {
         self.mouse_wheel = (false, false);
     }
 
+    // Practice loads restore a game's mapping, but only keys physically held
+    // now can receive a matching release. Never replay the saved frame's edges.
+    pub fn resume_live_input(&mut self, live: &Self) {
+        self.keyboard_clear_all();
+        self.mouse_clear_all();
+        for &(source, _) in &live.held_keys {
+            self.button_press(source, true);
+        }
+        for mb in [1, 2, 3] {
+            if live.mouse_check_button(mb) {
+                self.mouse_press(mb, false);
+            }
+        }
+        if live.mouse_check_button_any() {
+            self.mouse_current = live.mouse_current;
+            self.mouse_position = live.mouse_position;
+            self.mouse_position_previous = live.mouse_position;
+        }
+        self.step();
+    }
+
     /// Hard reset, clearing all state.
     pub fn reset(&mut self) {
         *self = Self::new();
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::{Button, Input};
+
+    #[test]
+    fn aliases_share_one_logical_key_until_the_last_release() {
+        let mut input = Input::new();
+        input.keyboard_set_map(b'X', b'Z');
+        input.button_press(b'X', true);
+        assert!(input.keyboard_check(b'Z'));
+        assert!(input.keyboard_check_direct(b'Z'));
+        assert!(input.keyboard_check_pressed(b'Z'));
+        assert!(!input.keyboard_check(b'X'));
+        assert_eq!(input.keyboard_key(), b'Z');
+        input.step();
+        input.button_press(b'Z', true);
+        assert!(!input.keyboard_check_pressed(b'Z'));
+        input.button_release(b'X', true);
+        assert!(input.keyboard_check(b'Z'));
+        assert!(!input.keyboard_check_released(b'Z'));
+        input.button_release(b'Z', true);
+        assert!(input.keyboard_check_released(b'Z'));
+        assert!(!input.keyboard_check(b'Z'));
+    }
+
+    #[test]
+    fn remapping_held_keys_still_releases_the_original_target() {
+        let mut input = Input::new();
+        input.keyboard_set_map(Button::Shift as u8, b'X');
+        let source = Button::RightShift as u8;
+        input.button_press(source, true);
+        assert!(input.keyboard_check(b'X'));
+        input.keyboard_unset_map();
+        input.button_release(source, true);
+        assert!(!input.keyboard_check(b'X'));
+        input.button_press(source, true);
+        assert!(input.keyboard_check(Button::Shift as u8));
+    }
+
+    #[test]
+    fn focus_loss_clears_held_inputs_but_keeps_bindings() {
+        let mut input = Input::new();
+        input.keyboard_set_map(b'X', b'Z');
+        input.button_press(b'X', true);
+        input.button_press(Button::LeftControl as u8, true);
+        input.mouse_press(1, true);
+        input.mouse_scroll_up();
+        input.keyboard_clear_all();
+        input.mouse_clear_all();
+        assert!(!input.keyboard_check_direct(Button::Control as u8));
+        assert!(!input.keyboard_check_any());
+        assert!(!input.keyboard_check_pressed_any());
+        assert!(!input.mouse_check_button_any());
+        assert!(!input.mouse_wheel_up());
+        assert_eq!(input.mouse_button(), 0);
+        input.button_press(b'X', true);
+        assert!(input.keyboard_check(b'Z'));
+    }
+
+    #[test]
+    fn practice_load_discards_saved_ctrl_and_rebinds_only_live_keys() {
+        let mut saved = Input::new();
+        saved.keyboard_set_map(b'X', b'Z');
+        saved.button_press(Button::RightControl as u8, true);
+        saved.mouse_press(1, true);
+        let bytes = bincode::serialize(&saved).unwrap();
+        let mut restored: Input = bincode::deserialize(&bytes).unwrap();
+        let mut live = Input::new();
+        live.button_press(b'X', true);
+        restored.resume_live_input(&live);
+        assert!(!restored.keyboard_check_direct(Button::Control as u8));
+        assert!(!restored.mouse_check_button_any());
+        assert!(restored.keyboard_check(b'Z'));
+        assert!(!restored.keyboard_check_pressed_any());
+        restored.button_release(b'X', true);
+        assert!(!restored.keyboard_check(b'Z'));
+        restored.resume_live_input(&Input::new());
+        assert!(!restored.keyboard_check_any());
+        assert!(!restored.keyboard_check_released_any());
     }
 }

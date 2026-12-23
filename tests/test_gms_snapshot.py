@@ -954,6 +954,39 @@ class GMSSnapshotTests(unittest.TestCase):
                 self.assertFalse(any(i.opcode == 0x07 and (i.type1, i.type2) == (5, 0)
                                      for i in code.instructions), code.name)
 
+    def test_air_jump_gate_preserves_launch_speed_and_ground_branch(self):
+        for version in (14, 15, 16, 17):
+            with self.subTest(version=version):
+                _, form = read_game(empty_room_form(version))
+                symbols = Symbols(form)
+                snippet = Assembler(symbols).compile("""
+if (djump == 1) { image_index = 2; }
+if (ground) { vspeed = -8.5; }
+else if (djump == 1) { vspeed = -jump2; djump = 0; }
+""")
+                _, form = read_game(patcher.relocate_form(form, symbols, {form.codes[0].address: snippet}))
+                symbols = Symbols(form)
+                gates = patcher.native_air_jump_gates(symbols, form.codes[0])
+                self.assertEqual(len(gates), 1)
+                _, patched = read_game(patcher.relocate_form(form, symbols, gates))
+                vm = Machine()
+                vm.values.update({"ground": 1, "djump": 0, "jump2": 6.25, "global.__iw_jump": 1})
+                vm.run(patched.gml(0))
+                self.assertEqual(vm.values["vspeed"], -8.5)
+                vm.values["ground"] = 0
+                for _ in range(3):
+                    vm.values["vspeed"] = 0
+                    vm.run(patched.gml(0))
+                    self.assertEqual(vm.values["vspeed"], -6.25)
+                    self.assertEqual(vm.values["djump"], 0)
+                self.assertNotEqual(vm.values.get("image_index"), 2)
+                vm.values.update({"vspeed": 1, "global.__iw_jump": 0})
+                vm.run(patched.gml(0))
+                self.assertEqual(vm.values["vspeed"], 1)
+                vm.values["djump"] = 1
+                vm.run(patched.gml(0))
+                self.assertEqual(vm.values["vspeed"], -6.25)
+
     def test_early_vm_start_events_bootstrap_before_native_global_writes(self):
         for subtype in (2, 3, 4):
             with self.subTest(subtype=subtype):

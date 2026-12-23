@@ -145,7 +145,7 @@ impl Value {
     /// GML-like comparison, fails if self and other are different types.
     pub fn almost_equals(&self, other: &Self) -> bool {
         match (self, other) {
-            (Self::Real(a), Self::Real(b)) => *a == *b,
+            (Self::Real(a), Self::Real(b)) => (*a - *b).abs() < Real::CMP_EPSILON,
             (Self::Str(a), Self::Str(b)) => a.as_ref() == b.as_ref(),
             _ => false,
         }

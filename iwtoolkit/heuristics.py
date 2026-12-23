@@ -62,9 +62,10 @@ SHOOT_CALL = re.compile(
     rf"|(?P<name>[a-zA-Z_]\w*)\s*\(\s*(?P<direct>(?:{_SHOOT_LITERAL}(?:\s*,\s*{_SHOOT_LITERAL})*)?))\s*\)",
     re.I,
 )
-_SHOOT_KEY = r"(?:[^()\[\]{};\r\n]|\([^()\[\]{};\r\n]*\)){1,80}"
+_SHOOT_INDEX = r"\[\s*(?:\d+|(?:global\s*\.\s*)?[a-zA-Z_]\w*)\s*\]"
+_SHOOT_KEY = rf"(?:[^()\[\]{{}};\r\n]|\([^()\[\]{{}};\r\n]*\)|{_SHOOT_INDEX}){{1,80}}"
 SHOOT_PRESS = re.compile(input_button("pressed", _SHOOT_KEY), re.I)
-SHOOT_KEYS = tuple(re.compile(input_button(mode) + r"\s*\)?\s*\{?\s*", re.I)
+SHOOT_KEYS = tuple(re.compile(input_button(mode, rf"{INPUT_KEY}(?:\s*{_SHOOT_INDEX})?") + r"\s*\)?\s*\{?\s*", re.I)
                    for mode in ("", "pressed")) + (
     re.compile(rf"\b(keyboard_check_direct)\s*\(\s*({_SHOOT_KEY})\)\s*\)?\s*\{{?\s*", re.I),
 )

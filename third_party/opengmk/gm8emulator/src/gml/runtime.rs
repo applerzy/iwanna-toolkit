@@ -19,6 +19,27 @@ use std::{
 
 const DEFAULT_ALARM: i32 = -1;
 
+fn missing_room_label(label: &Node, name: &str) -> bool {
+    matches!(label, Node::Field { accessor: FieldAccessor {
+        owner: InstanceIdentifier::Unknown, array: ArrayAccessor::None, ..
+    }}) && ["room", "rm", "r"].iter().any(|prefix| {
+        name.strip_prefix(prefix).and_then(|s| s.as_bytes().first())
+            .is_some_and(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || *c == b'_')
+    })
+}
+
+#[test]
+fn deleted_room_case_requires_a_bare_asset_name() {
+    let field = |owner, array| Node::Field { accessor: FieldAccessor { index: 0, owner, array } };
+    let bare = field(InstanceIdentifier::Unknown, ArrayAccessor::None);
+    assert!(missing_room_label(&bare, "rStage7"));
+    assert!(missing_room_label(&bare, "rm_boss"));
+    assert!(missing_room_label(&bare, "room23"));
+    assert!(!missing_room_label(&bare, "rotation"));
+    assert!(!missing_room_label(&field(InstanceIdentifier::Global, ArrayAccessor::None), "rStage7"));
+    assert!(!missing_room_label(&field(InstanceIdentifier::Unknown, ArrayAccessor::Single(Box::new(bare))), "rm_A"));
+}
+
 /// A compiled runtime instruction. Generally represents a line of code.
 #[derive(Serialize, Deserialize)]
 pub enum Instruction {
@@ -502,9 +523,17 @@ impl Game {
                 context.return_value = self.eval(value, context)?;
             },
             Instruction::Switch { input, cases, default, body } => {
+                let room_switch = matches!(input, Node::Variable { accessor: VariableAccessor {
+                    var: InstanceVariable::Room, array: ArrayAccessor::None, owner: InstanceIdentifier::Unknown,
+                }});
                 let input = self.eval(input, context)?;
                 for (cond, start) in cases.iter() {
-                    if self.eval(cond, context)?.almost_equals(&input) {
+                    // A deleted room constant can survive as a bare case label in exported GML.
+                    let label = match self.eval(cond, context) {
+                        Err(Error::UninitializedVariable(name, 0)) if room_switch && missing_room_label(cond, &name) => continue,
+                        result => result?,
+                    };
+                    if label.almost_equals(&input) {
                         return Ok(match self.execute(&body[*start..], context)? {
                             ReturnType::Break => ReturnType::Normal,
                             x => x,

@@ -5,6 +5,7 @@ from collections import defaultdict
 from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
+import json
 import os
 import re
 import shutil
@@ -14,8 +15,8 @@ import tempfile
 from zlib import crc32
 
 from ..cheats import (
-    SCRIPT_BUTTON_CHECK, _GM8_RESTART_PATH, _closing_delimiter, boot_cleanup_objects, boot_restart_guard,
-    boot_world_objects, death_guard, game_over_objects, gms_practice_arrival, gms_practice_step,
+    InputSettings, SCRIPT_BUTTON_CHECK, _GM8_RESTART_PATH, _closing_delimiter, boot_cleanup_objects, boot_restart_guard,
+    boot_world_objects, classic_shot_input, death_guard, game_over_objects, gms_practice_arrival, gms_practice_step,
     gms_speed_room_entry, gms_speed_sync, init_state, jump_cancel_actions,
     main_step, minimal_config, overlay,
     override_matches, pixel_nudge_blocks, player_jump_speed, player_routes, player_step, restore_player,
@@ -23,11 +24,12 @@ from ..cheats import (
 )
 from ..detector import load_form, unpack_game
 from ..heuristics import analyze, endurance_controllers, event_code, normal, object_lineage
+from ..hotkeys import native_allowed, reserved_bindings
 from ..models import (
     FormatError, copy_game_files, output_path, pack, pascal, replace_file, u32, workspace_temp,
 )
-from .assembler import Assembler, GLOBAL, Symbols
-from .decompiler import BRANCHES
+from .assembler import Assembler, GLOBAL, Snippet, Symbols
+from .decompiler import BRANCHES, PUSHES
 from .reader import read_game
 from . import snapshot
 
@@ -318,7 +320,8 @@ def _gms14_sleep_margin_field(form, min_margin: int = GMS14_MIN_SLEEP_MARGIN):
     return None
 
 
-def relocate_form(form, symbols, injections, tails=None, inline=None, *, controller=None, save_name=None):
+def relocate_form(form, symbols, injections, tails=None, inline=None, *, controller=None, save_name=None,
+                  reserved_keys=frozenset()):
     if save_name is not None:
         symbols.string(save_name)
     sleep_margin_field = _gms14_sleep_margin_field(form)
@@ -483,17 +486,17 @@ def relocate_form(form, symbols, injections, tails=None, inline=None, *, control
         struct.pack_into("<I", gen, 40, name_pointer(save_name))
     flags = struct.unpack_from("<Q", gen, 112)[0]
     struct.pack_into("<Q", gen, 112, flags | categories)
-    # Keep GMS2's original GEN8 flags: clearing 0x80 makes some runners exit at startup.
-    if form.version[0] < 2:
-        struct.pack_into("<I", gen, 68, u32(gen, 68) & ~0x80)
-    # OPTN hotkeys belong to the runner, outside VM events.
+    # F4 stays native. Runner shortcuts live outside VM events, and F5/F6 share a flag.
     if b"OPTN" in payloads:
         options = payloads[b"OPTN"]
+        disabled = [index for index, keys in ((10, {112}), (11, {27}), (12, {116, 117}), (13, {120}))
+                    if reserved_keys & keys]
         if u32(options, 0) == 0x80000000:
             flags = struct.unpack_from("<Q", options, 8)[0]
-            struct.pack_into("<Q", options, 8, flags & ~0x3E00)
+            struct.pack_into("<Q", options, 8, flags & ~sum(1 << index for index in disabled))
         elif len(options) >= 80:
-            options[60:80] = bytes(20)
+            for index in disabled:
+                struct.pack_into("<I", options, 60 + (index - 9) * 4, 0)
         if sleep_margin_field is not None:
             struct.pack_into("<I", options, sleep_margin_field, name_pointer(str(GMS14_MIN_SLEEP_MARGIN)))
     output = bytearray(b"FORM" + pack(pos - 16))
@@ -737,10 +740,33 @@ def track_ds_calls(symbols, types, inline, injections):
             hooks[ins.address] = hook
 
 
-def native_hotkey_gates(symbols, *, initialized=False, pause_key=0, minimal=False):
-    """Reserve the pause key and gate other literal trainer keys behind Ctrl."""
+def _literal_key(form, ops, index):
+    """Accept a boxed number or ord("Q"), leaving dynamic key selection intact."""
+    if index >= 0 and ops[index].opcode == 0x07:
+        index -= 1
+    if index < 0:
+        return None
+    arg = ops[index]
+    if arg.opcode in (0x84, 0xC0) and arg.type1 in (0, 2, 3, 15):
+        if 0 < arg.operand <= 255 and arg.operand == int(arg.operand):
+            return int(arg.operand)
+    elif arg.opcode == 0xD9 and arg.word & 65535 == 1:
+        ref = form.references.get(arg.address)
+        if ref and ref.name == "ord":
+            index -= 1
+            if index >= 0 and ops[index].opcode == 0x07:
+                index -= 1
+            if index >= 0 and ops[index].opcode == 0xC0 and ops[index].type1 == 6:
+                string = ops[index].operand
+                if 0 <= string < len(form.strings) and len(form.strings[string]) == 1:
+                    return ord(form.strings[string])
+    return None
+
+
+def native_hotkey_gates(symbols, *, initialized=False, pause_key=0, minimal=False, inputs=InputSettings()):
+    """Gate native literal key checks only for the configured trainer combinations."""
     checks = {"keyboard_check", "keyboard_check_pressed", "keyboard_check_direct", "keyboard_check_released"}
-    reserved = {118, 119} if minimal else {112, 114, 116, 117, 118, 119, 120, 121, 122, 123, 33, 34, 35, 36, 45, 219, 221, 27}
+    bindings = reserved_bindings(inputs, minimal) | ({pause_key} if pause_key else set())
     gates = {}
     for code in symbols.form.codes:
         if code is None:
@@ -749,17 +775,13 @@ def native_hotkey_gates(symbols, *, initialized=False, pause_key=0, minimal=Fals
             ref = symbols.form.references.get(ins.address)
             if ins.opcode != 0xD9 or ref is None or ref.name not in checks or ins.word & 65535 != 1:
                 continue
-            arg = index - 1
-            if arg >= 0 and code.instructions[arg].opcode == 0x07:
-                arg -= 1
-            if arg < 0:
+            key = _literal_key(symbols.form, code.instructions, index - 1)
+            if key is None:
                 continue
-            push = code.instructions[arg]
-            key = push.operand
-            pause = pause_key != 0 and key == pause_key
-            if push.opcode not in (0x84, 0xC0) or push.type1 == 5:
-                continue
-            if not pause and (key not in reserved or ref.name == "keyboard_check_released"):
+            allowed = native_allowed(key, bindings)
+            if key == 27 and not minimal:
+                allowed = "!global.__iw_sl_ui"
+            if not allowed:
                 continue
             # An insertion here belongs to the preceding call. Other branches to
             # the following instruction must skip it, as with entry injections.
@@ -770,15 +792,102 @@ def native_hotkey_gates(symbols, *, initialized=False, pause_key=0, minimal=Fals
             if key == 27 and not initialized:
                 gate.init("__iw_sl_ui", 0)
             gate.convert(5, 4)
-            allowed = 0 if pause else ("keyboard_check", 17)
-            if key == 115 and not pause:
-                allowed = ("||", allowed, ("keyboard_check", 18))
-            if key == 27 and not pause:
-                allowed = ("!", "global.__iw_sl_ui")
-            gate.convert(gate.expression(allowed), 4)
+            gate.convert(gate.expression(Snippet(allowed).expression()), 4)
             gate.emit(0x0E, types=0x44)
             gate.convert(4, 5)
             gates[pos] = gate
+    return gates
+
+
+def vm_shot_checks(project, player, movement, shot, functions):
+    binding = classic_shot_input(project, player, movement, shot)
+    if not binding:
+        # Some wrappers populate a flag, which then gates the actual shot.
+        gate = re.search(
+            rf"\b({SCRIPT_BUTTON_CHECK}|input_check)\s*\(\s*"
+            r"(global\.(?:shootButton|buttonShoot|shotButton|button4)(?:\[\d+\])?)\s*\)",
+            movement, re.I,
+        )
+        if not gate:
+            return None
+        binding = gate.groups()
+    button, key = binding
+    # A decompiled helper's local variables are not in scope in the Step footer.
+    key = key.strip()
+    if not re.fullmatch(r"\d+|global\.[a-zA-Z_]\w*(?:\[\d+\])?", key):
+        return None
+    stem = button.casefold().removesuffix("pressed").removesuffix("_")
+    if stem in ("keyboard_check", "keyboard_check_direct"):
+        return f"keyboard_check({key})", f"keyboard_check_pressed({key})"
+    held = functions.get(stem)
+    pressed = functions.get(stem + "pressed") or functions.get(stem + "_pressed")
+    if held and pressed:
+        return f"{held}({key})", f"{pressed}({key})"
+    return None
+
+
+def native_air_jump_gates(symbols, step):
+    """Extend only a player's air-jump allowance, keeping the game's launch, cut and effects."""
+    form = symbols.form
+    scripts = {s.name.casefold(): s for s in form.codes if s and s.name.startswith("gml_Script_")}
+    pending = [step]
+    seen = set()
+    gates = {}
+    for code in pending:
+        if code.index in seen:
+            continue
+        seen.add(code.index)
+        ops = code.instructions
+        for i, ins in enumerate(ops):
+            ref = form.references.get(ins.address)
+            if ref is None:
+                continue
+            if ins.opcode == 0xD9 and "jump" in ref.name.lower():
+                target = scripts.get("gml_script_" + ref.name.casefold())
+                if target is not None:
+                    pending.append(target)
+            if (ins.opcode != 0xC0 or ins.instance != -1 or ins.type1 != 5
+                    or ref.name.casefold() not in {"djump", "doublejump", "double_jump", "can_djump", "can_air_jump"}):
+                continue
+            # Match the positive test immediately before the conditional branch.
+            # A gate on the result leaves the original counter and other checks intact.
+            if i + 3 >= len(ops):
+                continue
+            bound, cmp, branch = ops[i + 1:i + 4]
+            if bound.opcode == 0x07 and bound.type2 == 4:
+                branch = cmp
+            elif not (bound.opcode in (0x84, 0xC0) and bound.type1 != 5 and cmp.opcode == 0x15
+                      and (cmp.comparison, bound.operand) in ((3, 1), (6, 0), (5, 1))):
+                continue
+            if branch.opcode not in (0xB7, 0xB8):
+                continue
+            # The allowed path must reach a native vertical launch, not a HUD / animation check.
+            start = branch.target if branch.opcode == 0xB7 else branch.address + branch.size
+            if start is None or start <= ins.address:
+                continue
+            limit = branch.target if branch.opcode == 0xB8 else None
+            for n in range(i + 2, len(ops)):
+                launch = ops[n]
+                if launch.address < start:
+                    continue
+                if limit is not None and launch.address >= limit:
+                    break
+                if launch.opcode in (0x9C, 0x9D, 0xB6):
+                    break
+                if launch.opcode == 0xB8 and launch.target is not None:
+                    limit = min(limit, launch.target) if limit else launch.target
+                if launch.opcode != 0x45 or launch.instance != -1:
+                    continue
+                dest = form.references.get(launch.address)
+                if (dest and dest.name in ("vspeed", "vs") and
+                        (ops[n - 1].opcode in (0x11, 0x08) or
+                         (ops[n - 1].opcode in (0x84, 0xC0) and ops[n - 1].type1 != 5
+                          and ops[n - 1].operand and ops[n - 1].operand < 0))):
+                    gate = Assembler(symbols)
+                    gate.convert(gate.expression("global.__iw_jump"), 4)
+                    gate.emit(0x0F, types=0x44)
+                    gates[branch.address] = gate
+                    break
     return gates
 
 
@@ -797,34 +906,86 @@ def map_player_input_reads(symbols, codes):
             mapped, occurrences=sorted(set(mapped.occurrences) | positions))
 
 
-def version_response_guards(symbols, project):
-    """Ignore an undecodable response in the legacy optional version check."""
+def http_response_guards(symbols, project):
+    """Validate HTTP JSON only where the next statement blindly reads its decoded map."""
     form = symbols.form
-    if form.version[0] != 1:
-        return {}
     guards = {}
     for obj in project.objects:
         event = event_body(form, [obj], 7, 62)
         if event is None:
             continue
-        code = event[1]
-        body = form.gml(code.index)
-        if ('global.updateRecommended' not in body or
-                'json_decode(ds_map_find_value(async_load, "result"))' not in body):
-            continue
-        for ins in code.instructions:
-            ref = form.references.get(ins.address)
-            if ins.opcode != 0xD9 or ref is None or ref.name != "json_decode":
+        # Ignore boxing conversions. GMS pushes call arguments in reverse order.
+        ops = [ins for ins in event[1].instructions if ins.opcode != 0x07]
+        refs = [form.references.get(ins.address) for ins in ops]
+
+        def call(index, name):
+            return ops[index].opcode == 0xD9 and refs[index] and refs[index].name == name
+
+        def reload(store, read):
+            return (ops[store].opcode == 0x45 and ops[read].opcode in PUSHES
+                    and ops[store].ref_type == ops[read].ref_type == 0xA0
+                    and ops[store].instance == ops[read].instance and refs[store] is refs[read])
+
+        def consumers(store):
+            """Follow this assignment until its next write or a native type check."""
+            for j in range(store + 1, len(ops) - 1):
+                if refs[j] is refs[store] and ops[j].instance == ops[store].instance and ops[j].opcode == 0x45:
+                    break
+                if not reload(store, j):
+                    continue
+                if ((refs[j + 1] and refs[j + 1].name in {"is_undefined", "is_string", "is_real", "undefined"})
+                        or (refs[j - 1] and refs[j - 1].name == "undefined")):
+                    break
+                yield j + 1
+
+        def literal(index):
+            ins = ops[index]
+            if ins.opcode in PUSHES and ins.type1 == 6 and ins.operand < len(form.strings):
+                return form.strings[ins.operand]
+
+        for index, ins in enumerate(ops):
+            if index < 3 or not call(index, "json_decode"):
                 continue
+            # Both json_decode(result) and json_decode(ds_map_find_value(...)) occur.
+            source = index - 3 if reload(index - 2, index - 1) else index - 1
+            if (source < 2 or not call(source, "ds_map_find_value") or literal(source - 2) != "result"
+                    or not refs[source - 1] or refs[source - 1].name != "async_load"):
+                continue
+            dest = index + 1
+            cursor = dest + 1
+            handle = "global.__iw_http_map"
             guard = Assembler(symbols)
-            guard.emit(0x86, types=5)
-            guard.number(0)
-            guard.emit(0x15, 0x100, 0x52)  # The decoded map handle is invalid if it is below zero.
-            valid = guard.jump(0xB8)
-            guard.emit(0x9E, types=5)
-            guard.emit(0x9D, types=5)
-            guard.link(valid)
-            guards[ins.address + ins.size] = guard
+            while (cursor + 2 < len(ops) and (key := literal(cursor)) is not None
+                   and reload(dest, cursor + 1) and call(cursor + 2, "ds_map_find_value")):
+                if cursor == dest + 1:
+                    guard.store(handle, 5)
+                    guard.compile(f"if (!is_real({handle})) exit; if (!ds_exists({handle}, ds_type_map)) exit;")
+                cursor += 3
+                # A legacy decoder can return a valid map for an HTML error page.
+                # Check only fields immediately consumed as containers or used in arithmetic.
+                value = f"ds_map_find_value({handle}, {json.dumps(key)})"
+                invalid = f"{{ ds_map_destroy({handle}); exit; }}"
+                if cursor + 2 < len(ops) and reload(cursor, cursor + 1) and call(cursor + 2, "ds_list_size"):
+                    guard.compile(f"if (!is_real({value})) {invalid} if (!ds_exists({value}, ds_type_list)) {invalid}")
+                    # The enclosing map is already owned by the game when it visits a row.
+                    # Check only rows that are immediately passed to a map operation.
+                    for j in consumers(cursor):
+                        if (j + 3 < len(ops) and call(j, "ds_list_find_value")
+                                and reload(j + 1, j + 2) and call(j + 3, "ds_map_find_first")):
+                            row = "global.__iw_http_row"
+                            check = Assembler(symbols)
+                            check.store(row, 5)
+                            check.compile(f"if (!is_real({row})) exit; if (!ds_exists({row}, ds_type_map)) exit;")
+                            check.expression(row)
+                            guards[ops[j].address + ops[j].size] = check
+                elif any(ops[j].opcode == 0x0C for j in consumers(cursor)):
+                    guard.compile(f"if (is_undefined({value})) {invalid}")
+                if cursor >= len(ops) or ops[cursor].opcode != 0x45:
+                    break
+                cursor += 1
+            if guard.data:
+                guard.expression(handle)
+                guards[ins.address + ins.size] = guard
     return guards
 
 
@@ -1383,6 +1544,7 @@ if (!global.__iw_start_done) {{
     platform_exists = ('variable_instance_exists(id, "onPlatform")' if not early_vm
                        else snapshot.presence(snapshot.SELF, "onPlatform"))
     bh_end_step = []
+    air_jump_gates = {}
     for pobj, pcode in player_events:
         fragments[address(pcode)].append(restore_player(config, skip_original=True, has_reverse=has_reverse,
                                                          exclusive_rooms=exclusive_rooms))
@@ -1396,6 +1558,8 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
 """)
         movement = form.gml(pcode.index)
         speed = player_jump_speed(movement, project=project, player=pobj)
+        air_jump = native_air_jump_gates(symbols, pcode) if speed else {}
+        air_jump_gates.update(air_jump)
         shoot = shoot_routes.get(pobj.index)
         shoot_call = ""
         if shoot:
@@ -1426,17 +1590,11 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
                                  jc_actions=jc, player_indices=player_indices, platform_exists=platform_exists,
                                  phase="end_step", vertical_speed=speed or "vspeed")
                 bh_end_step.append(f"with ({pobj.index}) {{ if (object_index == {pobj.index}) {{ {bh} }} }}")
-        shoot_checks = jump_pressed = None
+        shoot_checks = None
+        if shoot_call and not config.inputs.shoot_key:
+            shoot_checks = vm_shot_checks(project, pobj, movement, shoot, functions_by_name)
+        jump_pressed = None
         if form.version < (2, 3):
-            shoot = re.search(
-                rf"\b({SCRIPT_BUTTON_CHECK})\s*\(\s*(global\.(?:shootButton|buttonShoot|shotButton|button4))\s*\)",
-                movement, re.I,
-            )
-            if shoot and shoot[1] in native_functions:
-                stem = shoot[1].casefold()
-                pressed = functions_by_name.get(stem + "pressed") or functions_by_name.get(stem + "_pressed")
-                if pressed:
-                    shoot_checks = (shoot[0], f"{pressed}({shoot[2]})")
             jump = re.search(
                 rf"\b(({SCRIPT_BUTTON_CHECK})_?pressed)\s*\(\s*global\.(?:jumpButton|buttonJump|button3)\s*\)",
                 movement, re.I,
@@ -1446,7 +1604,7 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
         footer(pcode, player_step(config, shoot_call, check_frozen=uses_frozen(pobj),
                                   nudge_blocks=blocks, jc_actions=jc, shoot_checks=shoot_checks,
                                   jump_pressed=jump_pressed, frozen_exists=frozen_exists,
-                                  allow_jump=speed is not None, vertical_speed=speed or "vspeed",
+                                  native_jump=bool(air_jump), allow_jump=speed is not None, vertical_speed=speed or "vspeed",
                                   player_indices=player_indices, phase="step"))
     start = event_body(form, worlds, 7, 4)
     if start:
@@ -1497,12 +1655,29 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
     for pos in pass_guards - guards:
         if pos not in fragments:
             fragments[pos].append(pass_guard)
+    bindings = reserved_bindings(config.inputs, config.safe_minimal)
+    if config.pause_key:
+        bindings |= {config.pause_key}
+    for obj in project.objects:
+        for event in obj.events:
+            if event.kind not in (5, 9, 10):
+                continue
+            allowed = native_allowed(event.subtype, bindings)
+            if not allowed:
+                continue
+            for action in event.actions:
+                if 0 <= action.code_id < len(form.codes) and (code := form.codes[action.code_id]) and code.length:
+                    # Several events may share one CODE record.
+                    condition = f"event_type == {event.kind} && event_number == {event.subtype}"
+                    check = f"if ({condition} && !{allowed}) exit;"
+                    if check not in fragments[address(code)]:
+                        fragments[address(code)].append(check)
     vm_controller, writes = snapshot.install(
         form, project, symbols, fragments, compile_snippet, practice_main,
         init_state(vm_config, force=early_vm), slot_identity, early_vm, player_indices, gui or ui is None,
         "" if ui or config.safe_minimal else overlay(config, True, gms=True, camera=gms2,
                                                     alignment_getters=getters, player_index=player_indices),
-        config.pause_key, world_index=world_index, sync_gain=not config.safe_minimal, startup=startup,
+        config.pause_key, inputs=config.inputs, world_index=world_index, sync_gain=not config.safe_minimal, startup=startup,
         ds_types=ds_types, ds_boot=ds_boot, room_arrival=room_arrival, room_ready=room_ready,
         practice_step=practice_step,
         speed=speed_keepalive, speed_room_entry=speed_room_entry,
@@ -1518,9 +1693,10 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
         vm_controller.codes.append((name, compile_snippet(code)))
     injections = {pos: compile_snippet("\n".join(parts))
                   for pos, parts in fragments.items()}
-    gates = {} if config.safe_minimal else version_response_guards(symbols, project)
+    gates = {} if config.safe_minimal else http_response_guards(symbols, project)
+    gates.update(air_jump_gates)
     gates.update(native_hotkey_gates(symbols, initialized=early_vm, pause_key=config.pause_key,
-                                    minimal=config.safe_minimal))
+                                    minimal=config.safe_minimal, inputs=config.inputs))
     for pos, gate in gates.items():
         if pos in injections:
             raise FormatError("原生热键检查与事件入口重合")
@@ -1578,7 +1754,11 @@ if (instance_exists({vm_controller.object_id})) {{
     if player_indices and not config.safe_minimal:
         guard_practice_loads(symbols, project, inline, injections, vm_controller.object_id)
     save_name = isolated_save_name(project.source.path, project.metadata.get("name") or "")
-    return relocate_form(form, symbols, injections, tails, inline, controller=vm_controller, save_name=save_name)
+    reserved_keys = {code & 255 for code in bindings}
+    if not config.safe_minimal:
+        reserved_keys.add(27)  # The slot menu handles Escape before forwarding game exit.
+    return relocate_form(form, symbols, injections, tails, inline, controller=vm_controller, save_name=save_name,
+                         reserved_keys=reserved_keys)
 
 
 def patch_game(source, out, config, *, parsed=None):

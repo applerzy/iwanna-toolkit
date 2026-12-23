@@ -697,7 +697,11 @@ class RealGames(unittest.TestCase):
             gui = code_named("objWorld_Draw_64")
             world_draw = code_named("objPlayer_Draw_0")
             step = after.gml(step_id)
-            for fragment in ("mouse_check_button(3)", "x = mouse_x", "y = mouse_y", "8.5",
+            jump = next(script for script in reopened.scripts if script.name == "scrPlayerJump")
+            self.assertIn("global.__iw_jump", jump.code)
+            self.assertIn("vspeed = (-jump2)", jump.code)
+            self.assertNotIn("iw_press_jump =", step)
+            for fragment in ("mouse_check_button(3)", "x = mouse_x", "y = mouse_y",
                              'variable_global_exists("grav")', "vspeed = 0", "__iw_save_grav",
                              "global.__iw_tp_on", "global.__iw_restore"):
                 self.assertIn(fragment, step)

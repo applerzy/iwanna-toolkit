@@ -6,7 +6,9 @@ import json
 import re
 import struct
 
-from ..cheats import DEFAULT_PAUSE_KEY, StartupAudio, live_sync_cmd, live_sync_state, slot_actions, slot_labels, slot_path
+from ..cheats import (
+    DEFAULT_PAUSE_KEY, InputSettings, StartupAudio, live_sync_cmd, live_sync_state, slot_actions, slot_labels, slot_path,
+)
 from ..models import pack, u32
 from .assembler import BUILTIN_VARS, GLOBAL, SELF
 from .decompiler import BRANCHES, PUSHES, decompile
@@ -997,14 +999,6 @@ def shader_initializers(form, project):
     return "\n".join(replay)
 
 
-def vm_slot_actions(gui):
-    actions = slot_actions(gui)
-    for key in ("vk_f7", "vk_f8"):
-        check = f"keyboard_check_pressed({key})"
-        actions = actions.replace(check, f"({check} && !keyboard_check(vk_control))")
-    return actions
-
-
 def pause_audio(form, resume=False):
     functions = {ref.name for ref in form.functions}
     if "audio_is_paused" in functions:
@@ -1059,14 +1053,14 @@ global.__iw_paused = 0;
 """
 
 
-def pause_prepare(gui):
+def pause_prepare(gui, *, inputs=InputSettings()):
     # Activation takes effect at the end of an event. Start in Draw GUI Begin
     # so the active instances are visible to the snapshot in Draw GUI End.
     keep = " ".join(f"__iw_pause_{name} = iw_{name};" for name in PAUSE_ACTIONS)
     return f"""
 if (!global.__iw_paused) exit;
 var iw_save, iw_load, iw_fresh_trial, iw_rename, iw_delete, iw_mx, iw_my;
-{vm_slot_actions(gui)}
+{slot_actions(gui, inputs=inputs)}
 {keep}
 __iw_pause_thawed = iw_save || iw_load || __iw_pause_toggle;
 if (__iw_pause_thawed) {{ {PAUSE_ACTIVATE} }}
@@ -1333,7 +1327,7 @@ while ({valid} && {INDEX} < iw_vm_count) {{
 
 
 def frame_code(form, project, controller, identity, early, names, players, gui, *,
-               pause_key=DEFAULT_PAUSE_KEY, shaders="", legacy_names=None, assets=(), ds_types=()):
+               inputs=InputSettings(), pause_key=DEFAULT_PAUSE_KEY, shaders="", legacy_names=None, assets=(), ds_types=()):
     gms2 = form.version[0] >= 2
     modern = form.version >= (2, 3)
     functions = {ref.name for ref in form.functions}
@@ -1584,7 +1578,7 @@ if (global.__iw_vm_window_width > 0 && global.__iw_vm_window_height > 0 && !wind
 global.__iw_sl_load_result = 11; global.__iw_sl_msg = 45;
 global.__iw_restoring = 0;
 """
-    actions = vm_slot_actions(gui)
+    actions = slot_actions(gui, inputs=inputs)
     pause_after = ""
     if pause_key:
         pending = " ".join(f"iw_{name} = __iw_pause_{name};" for name in PAUSE_ACTIONS)
@@ -1660,7 +1654,7 @@ if (global.__iw_restoring) {{ {restore} }}
 
 
 def install(form, project, symbols, fragments, compile_snippet, main, config, identity,
-            early, players, gui, overlay, pause_key, *, native_defaults="", world_index=None, sync_gain=False,
+            early, players, gui, overlay, pause_key, *, inputs=InputSettings(), native_defaults="", world_index=None, sync_gain=False,
             startup=StartupAudio(), ds_types=(), ds_boot=None, room_arrival="", room_ready="",
             practice_step="", speed="", speed_room_entry=""):
     object_start = form.chunks[b"OBJT"][0]
@@ -1706,7 +1700,7 @@ def install(form, project, symbols, fragments, compile_snippet, main, config, id
     step = "if (global.__iw_restoring) exit;\n"
     draw_end = fit_default_window()
     draw_end += frame_code(form, project, controller, identity, early, names, players, gui,
-                           pause_key=pause_key, shaders=shader_initializers(form, project),
+                           inputs=inputs, pause_key=pause_key, shaders=shader_initializers(form, project),
                            legacy_names=legacy_names, assets=assets, ds_types=ds_types)
     extra = []
     if pause_key:
@@ -1726,12 +1720,12 @@ __iw_pause_thawed = 0;
             draw_end += f"if (!global.__iw_paused) {{ {overlay} }}"
         extra += [
             (3, 1, "Step", f"""
-if (!global.__iw_restoring && keyboard_check_pressed({pause_key})) {{
+if (!global.__iw_restoring && !keyboard_check(vk_control) && keyboard_check_pressed({pause_key})) {{
     keyboard_clear({pause_key});
     __iw_pause_toggle = 1;
 }}
 """),
-            (8, 74, "Draw", pause_prepare(gui)),
+            (8, 74, "Draw", pause_prepare(gui, inputs=inputs)),
             (8, 64, "Draw", pause_draw()),
         ]
     else:
@@ -1782,7 +1776,8 @@ if (variable_global_exists("musicFading") && variable_global_exists("currentGain
         for event in game_obj.events:
             for action in event.actions:
                 if action.code_id >= 0:
-                    boot = event.kind == 0 or (early and event.kind == 7 and event.subtype in (2, 4))
+                    # Game Start precedes room creation code, even when no object has a Create event.
+                    boot = event.kind == 0 or (event.kind == 7 and (event.subtype == 2 or (early and event.subtype == 4)))
                     entries[action.code_id] = entries.get(action.code_id, False) or boot
                     if event.kind == 0 and game_obj.index not in players:
                         arrivals.add(action.code_id)

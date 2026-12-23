@@ -307,6 +307,7 @@ impl SaveState {
     }
 
     pub fn restore_practice(mut self, game: &mut Game, cold_start: bool) {
+        self.input.resume_live_input(&game.input);
         let program_directory = game.program_directory.clone();
         let playback = self.practice_audio.take();
         let external_audio = self.practice_external_audio.take();

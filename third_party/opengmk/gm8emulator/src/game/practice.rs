@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use crate::{action::Tree, gml::{self, ev, Value}, input::Button, instance::Field};
+use crate::{action::Tree, gml::{self, ev, Value}, input::{Button, Input}, instance::Field};
 
 use super::{savestate::Buffer, Game, GameClock, Replay, SaveState};
 
@@ -20,7 +20,7 @@ struct OverlayTemplate {
     fields: Vec<Box<[u8]>>,
 }
 
-pub fn matches_pause_key(pause_key: u8, key: u8) -> bool {
+fn matches_pause_key(pause_key: u8, key: u8) -> bool {
     if pause_key == 0 {
         return false;
     }
@@ -33,9 +33,81 @@ pub fn matches_pause_key(pause_key: u8, key: u8) -> bool {
     key == pause_key || key_group == pause_key
 }
 
+#[derive(Debug, PartialEq)]
 enum Action {
     Save,
     Load { fresh: bool },
+}
+
+const SHIFT: u16 = 0x100;
+
+pub struct Hotkeys {
+    pause: u8,
+    save: u16,
+    load: u16,
+    reroll: u16,
+    other_shift_keys: Vec<u8>,
+    toggle_pause: bool,
+    pending: Option<Action>,
+}
+
+impl Hotkeys {
+    pub fn parse(args: &getopts::Matches) -> Result<Self, String> {
+        let read = |name: &str, default: u16| match args.opt_str(name) {
+            None => Ok(default),
+            Some(raw) => match raw.parse::<u16>() {
+                Ok(key @ (0..=255 | 257..=511)) => Ok(key),
+                _ => Err(format!("{name} requires a virtual key, optionally plus 256 for Shift")),
+            },
+        };
+        let mut other_shift_keys = Vec::new();
+        if let Some(raw) = args.opt_str("practice-shift-keys") {
+            for field in raw.split(',') {
+                match field.parse::<u8>() {
+                    Ok(key @ 1..=255) => other_shift_keys.push(key),
+                    _ => return Err("practice-shift-keys requires comma-separated virtual keys".into()),
+                }
+            }
+        }
+        Ok(Self {
+            pause: u8::try_from(read("practice-pause-key", 80)?)
+                .map_err(|_| "practice-pause-key must be between 0 and 255")?,
+            save: read("practice-save-key", Button::F7 as u16)?,
+            load: read("practice-load-key", Button::F8 as u16)?,
+            reroll: read("practice-reroll-key", SHIFT | Button::F8 as u16)?,
+            other_shift_keys,
+            toggle_pause: false,
+            pending: None,
+        })
+    }
+
+    // Resolve the chord at key-down. A Shift held for jumping must not
+    // suppress ordinary controls unless it selects another bound shortcut.
+    pub(super) fn press(&mut self, key: u8, input: &Input) -> bool {
+        if key == 0 || input.keyboard_check(Button::Control as u8) {
+            return false;
+        }
+        let shifted = SHIFT | u16::from(key);
+        let chord = if input.keyboard_check(Button::Shift as u8)
+            && ([self.save, self.load, self.reroll].contains(&shifted) || self.other_shift_keys.contains(&key))
+        {
+            shifted
+        } else {
+            if matches_pause_key(self.pause, key) {
+                self.toggle_pause = !self.toggle_pause;
+                return true;
+            }
+            u16::from(key)
+        };
+        if chord == self.load || chord == self.reroll {
+            self.pending = Some(Action::Load { fresh: chord == self.reroll });
+        } else if chord == self.save {
+            self.pending.get_or_insert(Action::Save);
+        } else {
+            return false;
+        }
+        true
+    }
 }
 
 pub struct Practice {
@@ -43,7 +115,6 @@ pub struct Practice {
     header: Vec<u8>,
     buffer: Buffer,
     start_slot: Option<u8>,
-    pub pause_key: u8,
     pub practice_paused: bool,
     paused_elapsed: Option<Duration>,
     overlay_object: Option<usize>,
@@ -52,7 +123,7 @@ pub struct Practice {
 }
 
 impl Practice {
-    pub fn new(root: PathBuf, identity: &str, start_slot: Option<u8>, pause_key: u8) -> io::Result<Self> {
+    pub fn new(root: PathBuf, identity: &str, start_slot: Option<u8>) -> io::Result<Self> {
         if identity.len() != 64 || !identity.bytes().all(|c| c.is_ascii_hexdigit()) {
             return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid practice game identity"));
         }
@@ -63,7 +134,6 @@ impl Practice {
             header: format!("IWGMK01\n{identity}\n").into_bytes(),
             buffer: Buffer::new(),
             start_slot,
-            pause_key,
             practice_paused: false,
             paused_elapsed: None,
             overlay_object: None,
@@ -100,23 +170,7 @@ impl Practice {
             set_number(game, b"__iw_cmd_save", 0.0);
         }
 
-        let mut keys = None;
-        if !game.input.keyboard_check(Button::Control as u8) {
-            let save = game.input.keyboard_check_pressed(Button::F7 as u8);
-            let load = game.input.keyboard_check_pressed(Button::F8 as u8);
-            if save || load {
-                let fresh = game.input.keyboard_check(Button::Shift as u8);
-                for (pressed, key) in [(save, Button::F7), (load, Button::F8)] {
-                    if pressed {
-                        game.input.keyboard_clear(key as u8);
-                        if game.input.keyboard_lastkey() == key as u8 {
-                            game.input.set_keyboard_lastkey(0);
-                        }
-                    }
-                }
-                keys = Some(if load { Action::Load { fresh } } else { Action::Save });
-            }
-        }
+        let keys = game.practice_hotkeys.as_mut().unwrap().pending.take();
         if cmd_load != 0.0 {
             Some(Action::Load { fresh: cmd_load == 2.0 })
         } else if cmd_save != 0.0 {
@@ -188,12 +242,6 @@ impl Practice {
                 }
             }
         }
-        if self.pause_key != 0 {
-            game.input.keyboard_clear(self.pause_key);
-            if matches_pause_key(self.pause_key, game.input.keyboard_lastkey()) {
-                game.input.set_keyboard_lastkey(0);
-            }
-        }
         self.set_paused(game, false);
         if fresh {
             let seed = game.rand.seed();
@@ -238,7 +286,7 @@ impl Practice {
         if let (Some(elapsed), GameClock::StartupEpoch(epoch)) = (self.paused_elapsed, &mut game.clock) {
             *epoch = Instant::now() - elapsed;
         }
-        let toggle = std::mem::take(&mut game.practice_pause_toggle);
+        let toggle = std::mem::take(&mut game.practice_hotkeys.as_mut().unwrap().toggle_pause);
         if toggle {
             if self.practice_paused {
                 game.audio.trace_external("resume", 0);
@@ -305,4 +353,76 @@ fn write_slot_file(path: &Path, write: impl FnOnce(&Path) -> Result<(), String>)
         let _ = fs::remove_file(temp);
     }
     result
+}
+
+#[cfg(test)]
+mod hotkey_tests {
+    use super::{Action, Button, Hotkeys, Input};
+
+    fn parse(args: &[&str]) -> Result<Hotkeys, String> {
+        let mut options = getopts::Options::new();
+        for name in ["practice-save-key", "practice-load-key", "practice-reroll-key",
+                     "practice-pause-key", "practice-shift-keys"] {
+            options.optopt("", name, "", "KEY");
+        }
+        Hotkeys::parse(&options.parse(args).unwrap())
+    }
+
+    #[test]
+    fn default_chords_keep_save_while_jumping() {
+        let mut keys = parse(&[]).unwrap();
+        let mut input = Input::new();
+        assert!(keys.press(Button::F8 as u8, &input));
+        assert_eq!(keys.pending.take(), Some(Action::Load { fresh: false }));
+        input.button_press(Button::LeftShift as u8, true);
+        assert!(keys.press(Button::F8 as u8, &input));
+        assert_eq!(keys.pending.take(), Some(Action::Load { fresh: true }));
+        assert!(keys.press(Button::F7 as u8, &input));
+        assert_eq!(keys.pending.take(), Some(Action::Save));
+    }
+
+    #[test]
+    fn independent_bindings_honor_other_trainer_chords_and_disable() {
+        let mut keys = parse(&["--practice-save-key", "75", "--practice-load-key", "0",
+            "--practice-reroll-key", "85", "--practice-pause-key", "0", "--practice-shift-keys", "75"]).unwrap();
+        let mut input = Input::new();
+        for key in [0, b'P', Button::F7 as u8, Button::F8 as u8] {
+            assert!(!keys.press(key, &input));
+        }
+        assert!(keys.press(b'K', &input));
+        assert_eq!(keys.pending.take(), Some(Action::Save));
+        input.button_press(Button::RightShift as u8, true);
+        assert!(!keys.press(b'K', &input));
+        assert!(!keys.press(Button::F8 as u8, &input));
+        assert!(keys.pending.is_none());
+        assert!(keys.press(b'U', &input));
+        assert_eq!(keys.pending.take(), Some(Action::Load { fresh: true }));
+    }
+
+    #[test]
+    fn shift_only_save_and_ctrl_bypass_include_pause() {
+        let mut keys = parse(&["--practice-save-key", "331", "--practice-pause-key", "89"]).unwrap();
+        let mut input = Input::new();
+        assert!(!keys.press(b'K', &input));
+        input.button_press(Button::RightShift as u8, true);
+        assert!(keys.press(b'K', &input));
+        assert_eq!(keys.pending.take(), Some(Action::Save));
+        input.button_press(Button::RightControl as u8, true);
+        for key in [b'K', b'Y', Button::F8 as u8] {
+            assert!(!keys.press(key, &input));
+        }
+        assert!(!keys.toggle_pause);
+        assert!(keys.pending.is_none());
+        input.keyboard_clear_all();
+        assert!(keys.press(b'Y', &input));
+        assert!(keys.toggle_pause);
+    }
+
+    #[test]
+    fn reject_invalid_external_key_codes() {
+        for args in [["--practice-pause-key", "300"], ["--practice-save-key", "256"],
+                     ["--practice-reroll-key", "512"], ["--practice-shift-keys", "1,zero"]] {
+            assert!(parse(&args).is_err());
+        }
+    }
 }

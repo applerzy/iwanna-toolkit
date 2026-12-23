@@ -66,6 +66,10 @@ fn xmain() -> i32 {
     opts.optopt("", "practice-game", "SHA-256 identity of the unpatched game", "HASH");
     opts.optopt("", "practice-slot", "open the specified practice slot (1 through 50)", "SLOT");
     opts.optopt("", "practice-pause-key", "practice pause virtual key (default 80, 0 disables it)", "VK");
+    opts.optopt("", "practice-save-key", "save key (0 disables, add 256 for Shift)", "KEY");
+    opts.optopt("", "practice-load-key", "load key (0 disables, add 256 for Shift)", "KEY");
+    opts.optopt("", "practice-reroll-key", "load with new RNG (0 disables, add 256 for Shift)", "KEY");
+    opts.optopt("", "practice-shift-keys", "other trainer shortcuts sharing a base key with Shift", "VK,...");
     opts.optflagopt("p", "start-save", "Either loads the savestate specified after this parameter or starts at the first frame. If a .gmtas is specified by -f this will start the replay from this savestate instead", "savestate");
 
     let matches = match opts.parse(&args[1..]) {
@@ -110,16 +114,17 @@ fn xmain() -> i32 {
             _ => { eprintln!("practice-slot must be between 1 and 50"); return EXIT_FAILURE; },
         }
     } else { None };
-    let pause_key = match matches.opt_str("practice-pause-key").as_deref().unwrap_or("80").parse::<u8>() {
-        Ok(key) => key,
-        Err(_) => { eprintln!("practice-pause-key must be between 0 and 255"); return EXIT_FAILURE; },
+    let hotkeys = match game::practice::Hotkeys::parse(&matches) {
+        Ok(keys) => keys,
+        Err(message) => { eprintln!("{message}"); return EXIT_FAILURE; },
     };
     let practice = match (matches.opt_str("practice-dir"), matches.opt_str("practice-game")) {
-        (Some(path), Some(identity)) => match game::practice::Practice::new(PathBuf::from(path), &identity, practice_slot, pause_key) {
+        (Some(path), Some(identity)) => match game::practice::Practice::new(PathBuf::from(path), &identity, practice_slot) {
             Ok(session) => Some(session),
             Err(error) => { eprintln!("practice directory: {error}"); return EXIT_FAILURE; },
         },
-        (None, None) if practice_slot.is_none() && !matches.opt_present("practice-pause-key") => None,
+        (None, None) if practice_slot.is_none() && !["practice-pause-key", "practice-save-key", "practice-load-key",
+                "practice-reroll-key", "practice-shift-keys"].iter().any(|key| matches.opt_present(key)) => None,
         _ => {
             eprintln!("practice-dir and practice-game are required for practice mode");
             return EXIT_FAILURE;
@@ -310,7 +315,7 @@ fn xmain() -> i32 {
             components.replay(replay, output_bin, start_save_path.as_ref())
         } else {
             components.clock = if spoof_time { time_now } else { GameClock::StartupEpoch(std::time::Instant::now()) };
-            components.run(practice)
+            components.run(practice, hotkeys)
         };
         for file in files_to_delete.into_iter() {
             std::fs::remove_file(file).ok();

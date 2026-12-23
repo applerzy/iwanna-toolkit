@@ -17,6 +17,7 @@ from ..heuristics import (
     SCRIPT_CALL, SCRIPT_EXECUTE, SHOOT_PRESS, action_script_call, analyze, collision_player_roles, endurance_controllers,
     event_code, inherited_events, safe_world_host, shoot_key,
 )
+from ..hotkeys import native_allowed, reserved_bindings
 from ..models import Cursor, FormatError, copy_game_files, output_path, pack, pascal, replace_file, u32
 from .crypto import reencrypt
 from .reader import SETTINGS_HEAD, InflatedCursor, asset_data, read_game
@@ -27,6 +28,36 @@ _DIRECT_INPUT = re.compile(
     rb'//[^\r\n]*|/\*[\s\S]*?\*/|"(?:\\.|[^"\\])*"|'
     rb"'[^']*'|(?P<input>\bkeyboard_check_direct)(?=\s*\()", re.I,
 )
+_KEY_CODES = {
+    **{f"vk_f{n}".encode(): 111 + n for n in range(1, 13)},
+    b"vk_pageup": 33, b"vk_pagedown": 34, b"vk_end": 35, b"vk_home": 36,
+    b"vk_left": 37, b"vk_up": 38, b"vk_right": 39, b"vk_down": 40,
+    b"vk_insert": 45, b"vk_delete": 46, b"vk_enter": 13, b"vk_space": 32,
+}
+_LITERAL_CHECK = re.compile(
+    _GML_TEXT.pattern.encode("ascii")
+    + rb"""|\.\s*keyboard_check|(?<![\w.\x80-\xff])keyboard_check(?:_direct|_pressed|_released)?\s*\(\s*"""
+      rb"""(?:(?P<vk>vk_\w+)|(?P<number>\d{1,3})|ord\s*\(\s*(?P<q>["'])(?P<char>[A-Z0-9\[\]])(?P=q)\s*\))\s*\)""",
+    re.I,
+)
+
+
+def guard_native_checks(code, bindings):
+    """Preserve the source encoding while gating literal native keyboard reads."""
+    def gate(match):
+        if not match.lastgroup:
+            return match[0]
+        if match["vk"]:
+            key = _KEY_CODES.get(match["vk"].lower())
+        elif match["char"]:
+            key = ord(match["char"])
+        else:
+            key = int(match["number"])
+        if key and (allowed := native_allowed(key, bindings)):
+            return b"(" + match[0] + b" && " + allowed.encode("ascii") + b")"
+        return match[0]
+
+    return _LITERAL_CHECK.sub(gate, code)
 
 
 _RESTART_CALL = re.compile(
@@ -60,7 +91,7 @@ def _mark_restarts(code):
     return _RESTART_CALL.sub(lambda m: b"{ " + _RESTART_MARK + m[0] + b" }" if m["restart"] else m[0], code)
 
 
-def _edit_action_code(action, *, map_input, guard_restart, air_jump=False):
+def _edit_action_code(action, *, map_input, guard_restart, air_jump=False, bindings=()):
     """Update the stored GML field without re-encoding the original action."""
     cur = Cursor(action.raw)
     cur.skip(32)
@@ -80,6 +111,8 @@ def _edit_action_code(action, *, map_input, guard_restart, air_jump=False):
             edited = refreshed.encode("latin1")
     if guard_restart:
         edited = _mark_restarts(edited)
+    if bindings:
+        edited = guard_native_checks(edited, bindings)
     return action.raw[:offset] + pascal(edited) + action.raw[offset + 4 + len(code):]
 
 
@@ -297,8 +330,15 @@ def _compress_aligned_mod4(raw, target_mod4):
     return default[:2] + padding + default[2:]
 
 
-def runner_hotkey_edit(plain, context, settings):
-    keys = ("f1_help_menu", "f5_save_f6_load", "f9_screenshot", "esc_close_game")
+def runner_hotkey_edit(plain, context, settings, bindings):
+    reserved = {key & 255 for key in bindings}
+    keys = ["esc_close_game"]  # Forwarded by main_step when the slot menu is closed.
+    if 112 in reserved:
+        keys.append("f1_help_menu")
+    if reserved.intersection((116, 117)):
+        keys.append("f5_save_f6_load")
+    if 120 in reserved:
+        keys.append("f9_screenshot")
     conflicts = [key for key in keys if settings[key]]
     if not conflicts:
         return None
@@ -342,6 +382,11 @@ def patch_data(data, source, config, *, parsed=None, isolated_output=False):
     plain = bytearray(original)
     if config.safe_minimal:
         config = replace(minimal_config(config), full_state=True)
+    elif config.full_state and config.inputs.hotkey("slot_menu"):
+        # OpenGMK manages slots externally, so its GML has no slot menu.
+        overrides = dict(config.inputs.overrides, slot_menu=0)
+        config = replace(config, inputs=replace(config.inputs, overrides=tuple(overrides.items())))
+    bindings = reserved_bindings(config.inputs, config.safe_minimal)
     guard_restarts = not config.safe_minimal and (config.start_room is not None or config.start_slot is not None)
     matches = override_matches(project, analyze(project), config)
     shot_args = {}
@@ -708,6 +753,8 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
         source_code = raw[pos + 4:pos + 4 + size]
         if guard_restarts:
             source_code = _mark_restarts(source_code)
+        if not config.safe_minimal and b"keyboard_check" in source_code.lower():
+            source_code = guard_native_checks(source_code, bindings)
         prefix = MARKER + god_code.encode("ascii")
         patched = raw[:pos] + pascal(prefix + source_code) + raw[pos + 4 + size:]
         blocks.append((*script.block, patched))
@@ -716,9 +763,9 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
         if script.name:
             guarded.add(script.name.casefold())
     edited_scripts = jump_scripts | {index: scripts_by_token[str(index)] for index in pulse_scripts}
-    if guard_restarts:
+    if not config.safe_minimal:
         for script in project.scripts:
-            if "game_restart" in script.code.casefold():
+            if "keyboard_check" in script.code.casefold() or (guard_restarts and "game_restart" in script.code.casefold()):
                 edited_scripts.setdefault(script.index, script)
     for index, script in edited_scripts.items():
         if script.block in patched_script_blocks:
@@ -735,6 +782,8 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
             new_src = code.encode("latin1")
         if guard_restarts:
             new_src = _mark_restarts(new_src)
+        if not config.safe_minimal and b"keyboard_check" in new_src.lower():
+            new_src = guard_native_checks(new_src, bindings)
         if new_src != source_code:
             blocks.append((*script.block, raw[:pos] + pascal(MARKER + new_src) + raw[pos + 4 + size:]))
     collision_owners, collision_targets = collision_player_roles(objects, player_objs)
@@ -761,14 +810,12 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
         if calls_guarded:
             edit_event(obj, event.kind, event.subtype, "global.__iw_kill_pass = 0;\n")
 
-    # Guard native GM8 key-press conflicts (leave F2 restart & F4 fullscreen 100% native!)
-    reserved_keys = {112, 114, 116, 117, 118, 119, 120, 121, 122, 123, 33, 34, 35, 36, 45, 219, 221}
     for obj in (() if config.safe_minimal else project.objects):
         for event in obj.events:
-            if event.kind in (5, 9, 10) and event.subtype in reserved_keys:
-                code = event_code(event).casefold()
-                if "// iwtoolkit" not in code:
-                    edit_event(obj, event.kind, event.subtype, "if (!keyboard_check(vk_control)) exit;\n", first=True)
+            if any("keyboard_check" in action.code.casefold() for action in event.actions):
+                edits.setdefault(obj.index, (obj, {}, {}))[1].setdefault((event.kind, event.subtype), [event, [], []])
+            if event.kind in (5, 9, 10) and (allowed := native_allowed(event.subtype, bindings)):
+                edit_event(obj, event.kind, event.subtype, f"if (!{allowed}) exit;\n", first=True)
             elif event.kind in (5, 9, 10) and event.subtype == 27:
                 code = event_code(event).casefold()
                 if "game_end" in code and "// iwtoolkit" not in code:
@@ -793,8 +840,10 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
             original_payload = b"".join(a.raw for a in event.actions)
             map_input = event.kind == 3 and (obj.index, event.subtype) in mapped_inputs
             payload = b"".join(
-                _edit_action_code(a, map_input=map_input, guard_restart=guard_restarts, air_jump=id(a) in jump_actions)
-                if map_input or id(a) in jump_actions or (guard_restarts and "game_restart" in a.code.casefold()) else a.raw
+                _edit_action_code(a, map_input=map_input, guard_restart=guard_restarts, air_jump=id(a) in jump_actions,
+                                  bindings=bindings if not config.safe_minimal else ())
+                if map_input or id(a) in jump_actions or (guard_restarts and "game_restart" in a.code.casefold())
+                or (not config.safe_minimal and "keyboard_check" in a.code.casefold()) else a.raw
                 for a in event.actions
             )
             if not (before or after or payload != original_payload):
@@ -820,7 +869,7 @@ if ((global.__iw_restore || global.__iw_pp) && room == global.__iw_save_room) {
                 raw[start:end] = patch
             blocks.append((*obj.block, raw))
 
-    settings_edit = None if config.safe_minimal else runner_hotkey_edit(plain, context, project.settings)
+    settings_edit = None if config.safe_minimal else runner_hotkey_edit(plain, context, project.settings, bindings)
     settings_delta = 0
     if settings_edit:
         start, end, replacement = settings_edit

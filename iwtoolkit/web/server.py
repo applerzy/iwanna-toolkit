@@ -24,7 +24,10 @@ import webbrowser
 import zipfile
 import zlib
 
-from ..cheats import CheatConfig, assess_patch_safety, override_matches
+from ..cheats import (
+    DEFAULT_PAUSE_KEY, PAUSE_KEYS, CheatConfig, InputSettings, assess_patch_safety, minimal_config, override_matches,
+)
+from ..hotkeys import key_name
 from ..detector import RECOGNIZED_ENGINES, UPX_MESSAGE, WIN_NAMES, detect, is_game_candidate, recognition_message
 from ..gm8 import exporter as gm8_export, opengmk, patcher as gm8_patch
 from ..gm8.reader import read_game as read_gm8
@@ -437,7 +440,17 @@ def cheat_config(body):
         rf_interval = max(1, min(60, int(rf_raw)))
     except (TypeError, ValueError):
         rf_interval = 4
+    pause = values.get("pause_key", DEFAULT_PAUSE_KEY)
+    if type(pause) is not int or (pause and pause not in PAUSE_KEYS):
+        raise RequestError("无效的暂停键位")
+    try:
+        inputs = InputSettings(**values.get("input_settings", {}))
+    except (TypeError, ValueError) as exc:
+        raise RequestError("无效的键位设置") from exc
+    if inputs.conflict(pause):
+        raise RequestError("暂停键与其他功能冲突")
     return CheatConfig(
+        inputs=inputs, pause_key=pause,
         god=boolean(values, "god_default", True), tp=values.get("teleport_button", "middle"),
         inf_jump=boolean(values, "inf_jump", False), reveal=boolean(values, "reveal", False),
         rapid_fire=boolean(values, "rapid_fire", False), rf_interval=rf_interval,
@@ -448,26 +461,29 @@ def cheat_config(body):
 
 
 def hotkeys(config, gm8):
-    if config.safe_minimal:
-        return [{"key": key, "description": description} for key, description in (
-            ("P", "暂停 / 继续"), ("F7 / F8 / Shift+F8", "存档 / 读档 / 随机重试"),
-        )]
-    teleport = {"middle": "中键 / Ctrl + 左键", "ctrl_left": "Ctrl + 左键", "right": "右键"}[config.tp]
-    rows = [
-        ("F1 / Shift+F1", "切换无敌 / 循环血条上限"),
-        (teleport, "鼠标位置瞬移（Shift+F3 开关）"),
-        ("Insert", "切换无限跳"),
-        ("End", "切换长按 Z 连射"),
-        ("F3", "切换隐藏机关透视"),
-        ("F5 / F6 / Shift+F5,F6", "减速 / 加速 / 恢复 1x"),
-        ("F7 / F8 / F11", "快速存档 / 读档 / 50 槽位面板"),
-        ("F9", "切换 HUD"),
-        ("F10 / Shift+F10", "清零受击次数 / 开关受击计次"),
-        ("F12 / Shift+F12", "开关计时器 / 清零计时"),
-        ("Page Up / Page Down", "上一房间 / 下一房间"),
-        ("[ / ]", "时间轴进度后退 / 快进"),
-        ("F2 / F4", "保留游戏原生重开 / 全屏"),
-    ]
+    def keys(*names):
+        return " / ".join(key_name(config.inputs.hotkey(name)) for name in names)
+
+    rows = [(key_name(config.pause_key), "暂停 / 继续"),
+            (keys("save", "load", "reroll"), "存档 / 读档 / 重抽随机")]
+    if not config.safe_minimal:
+        teleport = {"middle": "中键", "ctrl_left": "Ctrl + 左键", "right": "右键"}[config.tp]
+        rows.extend([
+            (keys("god", "shield"), "切换无敌 / 循环血条上限"),
+            (teleport, f"鼠标位置瞬移（{keys('teleport')} 开关）"),
+            (keys("jump"), "切换无限跳"),
+            (keys("rapid"), "切换长按射击键连射"),
+            (keys("reveal"), "切换隐藏机关透视"),
+            (keys("slower", "faster"), "减速 / 加速"),
+            (keys("normal_speed", "normal_speed_alt"), "恢复原速"),
+            (keys("slot_menu"), "游戏内槽位菜单"),
+            (keys("hud"), "切换 HUD"),
+            (keys("reset_hits", "hits"), "清零受击次数 / 开关受击计次"),
+            (keys("timer", "reset_timer"), "开关计时器 / 清零计时"),
+            (keys("previous_room", "next_room", "home"), "上一房间 / 下一房间 / 选房起点"),
+            (keys("rewind", "forward"), "时间轴进度后退 / 快进"),
+            ("F2 / F4", "保留游戏原生重开 / 全屏"),
+        ])
     return [{"key": key, "description": description} for key, description in rows]
 
 
@@ -779,7 +795,8 @@ class Handler(BaseHTTPRequestHandler):
             if launch and full_state:
                 slots = out / "iw_sl"
                 slots.mkdir(exist_ok=True)
-                args = opengmk.launch_args(entry.source.path, executable, slots, pause_key=config.pause_key)
+                args = opengmk.launch_args(entry.source.path, executable, slots, pause_key=config.pause_key,
+                                             inputs=minimal_config(config).inputs)
                 child_env = opengmk.isolated_env(out, slots)
                 with (slots / "runner.log").open("wb") as log:
                     subprocess.Popen(args, cwd=executable.parent, env=child_env, stdin=subprocess.DEVNULL,

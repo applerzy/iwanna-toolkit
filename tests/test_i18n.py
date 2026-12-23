@@ -64,6 +64,24 @@ class I18nCatalogTest(unittest.TestCase):
         self.assertIn("ACRV", i18n.tr_backend(acrv))
         self.assertIn("Unity", i18n.tr_backend(unity))
 
+    def test_rapid_bindings_round_trip_and_reset(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication
+        from iwtoolkit.cheats import InputSettings
+        from iwtoolkit.qt_app.trainer_window import InputDialog
+        app = QApplication.instance() or QApplication([])
+        for language in ("zh", "en", "ja"):
+            i18n.set_lang(language)
+            keys = InputSettings(shoot_key=88, rapid_toggle_key=84)
+            dialog = InputDialog(keys)
+            dialog.accept()
+            self.assertEqual(dialog.settings, keys)
+            dialog.reset()
+            dialog.accept()
+            self.assertEqual(dialog.settings, InputSettings())
+            dialog.deleteLater()
+        app.processEvents()
+
     def test_qt_windows_live_retranslate_across_all_languages(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication

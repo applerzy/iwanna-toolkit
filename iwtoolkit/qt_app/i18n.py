@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import re
 
-APP_VERSION = "v1.1.0"
+from ..hotkeys import DEFAULT_KEYS, key_name
+
+APP_VERSION = "v1.2.0"
 
 LANGUAGES: tuple[tuple[str, str], ...] = (
     ("zh", "中文"),
@@ -14,6 +16,13 @@ LANGUAGES: tuple[tuple[str, str], ...] = (
 
 _VALID_LANGS = {code for code, _ in LANGUAGES}
 _current_lang = "zh"
+_key_labels = {f"hk_{name}": key_name(code) for name, code in DEFAULT_KEYS.items()}
+_key_labels["hk_pause"] = "P"
+
+
+def set_shortcuts(inputs, pause_key):
+    _key_labels.update((f"hk_{name}", key_name(inputs.hotkey(name))) for name in DEFAULT_KEYS)
+    _key_labels["hk_pause"] = key_name(pause_key)
 
 
 def get_lang() -> str:
@@ -65,9 +74,9 @@ _STRINGS: dict[str, dict[str, str]] = {
     "trainer.help_tip": {"zh": "使用帮助", "en": "Help & Hotkeys", "ja": "ヘルプ・ショートカット"},
     "trainer.keys_btn": {"zh": "键位", "en": "Keys", "ja": "キー"},
     "trainer.keys_tip": {
-        "zh": "设置游戏改键、像素微移、一键 JC 跳、一键 BH 落地连跳和暂停",
-        "en": "Configure key aliases, 1px nudge, 1-key JC, 1-key BH, and pause key",
-        "ja": "キー追加、1px微移動、ワンキーJC、ワンキーBH、一時停止キーを設定",
+        "zh": "调整工具快捷键、游戏按键、微移、连射、JC 和 BH",
+        "en": "Customize shortcuts, game controls, nudge, rapid fire, JC and BH",
+        "ja": "ショートカット・ゲーム操作・微移動・連射・JC・BHを設定",
     },
     "trainer.drop_hint": {
         "zh": "拖入游戏或打开目录",
@@ -93,9 +102,9 @@ _STRINGS: dict[str, dict[str, str]] = {
     "cheat.god": {"zh": "无敌", "en": "God Mode", "ja": "無敵"},
     "cheat.hit_count": {"zh": "计次", "en": "Hits", "ja": "被弾"},
     "cheat.hit_count_tip": {
-        "zh": "统计碰撞次数（0.5秒无敌帧；Shift+F10 开关 / F10 清零）",
-        "en": "Count hits (0.5s i-frames; Shift+F10 toggle / F10 reset)",
-        "ja": "被弾回数を記録（0.5秒無敵時間；Shift+F10 切替 / F10 リセット）",
+        "zh": "统计碰撞次数（0.5秒无敌帧；{hk_hits} 开关 / {hk_reset_hits} 清零）",
+        "en": "Count hits (0.5s i-frames; {hk_hits} toggle / {hk_reset_hits} reset)",
+        "ja": "被弾回数を記録（0.5秒無敵時間；{hk_hits} 切替 / {hk_reset_hits} リセット）",
     },
     "cheat.hp": {"zh": "命数", "en": "HP", "ja": "残機"},
     "cheat.hp_tip": {
@@ -104,26 +113,30 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "残機シールド設定（リアルタイム反映）：\n・空欄または 0 = 完全無敵＋被弾カウント（0.5秒無敵時間）\n・正の整数 N = N 回目の被弾で死亡",
     },
     "cheat.god_tip": {
-        "zh": "实时开关无敌（游戏内按 F1 同步）",
-        "en": "Toggle God Mode live (syncs with F1 in-game)",
-        "ja": "無敵をリアルタイム切替（ゲーム内 F1 と同期）",
+        "zh": "实时开关无敌（游戏内按 {hk_god} 同步）",
+        "en": "Toggle God Mode live (syncs with {hk_god} in-game)",
+        "ja": "無敵をリアルタイム切替（ゲーム内 {hk_god} と同期）",
     },
     "cheat.tp": {"zh": "瞬移", "en": "Teleport", "ja": "ワープ"},
     "cheat.tp_tip": {
-        "zh": "游戏内按 Shift+F3 可随时开关鼠标瞬移",
-        "en": "Press Shift+F3 in-game to toggle mouse teleport",
-        "ja": "ゲーム内で Shift+F3 でマウスワープを切替",
+        "zh": "游戏内按 {hk_teleport} 可随时开关鼠标瞬移",
+        "en": "Press {hk_teleport} in-game to toggle mouse teleport",
+        "ja": "ゲーム内で {hk_teleport} でマウスワープを切替",
     },
     "cheat.tp_mid": {"zh": "中键", "en": "Mid", "ja": "中"},
     "cheat.tp_ctrl_l": {"zh": "Ctrl+左", "en": "Ctrl+L", "ja": "Ctrl+左"},
     "cheat.tp_right": {"zh": "右键", "en": "Right", "ja": "右"},
     "cheat.tp_mode_tip": {
-        "zh": "选择瞬移触发按键（实时生效；游戏内按 Shift+F3 随时开关瞬移）",
-        "en": "Choose teleport mouse trigger (live; Shift+F3 toggles teleport in-game)",
-        "ja": "ワープ操作ボタンを選択（リアルタイム反映；Shift+F3 で切替）",
+        "zh": "选择瞬移触发按键（实时生效；游戏内按 {hk_teleport} 随时开关瞬移）",
+        "en": "Choose teleport mouse trigger (live; {hk_teleport} toggles teleport in-game)",
+        "ja": "ワープ操作ボタンを選択（リアルタイム反映；{hk_teleport} で切替）",
     },
     "cheat.inf_jump": {"zh": "无限跳", "en": "Inf Jump", "ja": "無限ジャンプ"},
-    "cheat.rapid": {"zh": "长按 Z 连射", "en": "Auto-Fire Z", "ja": "Z 長押し連射"},
+    "cheat.rapid": {"zh": "按住连射", "en": "Auto-Fire", "ja": "長押し連射"},
+    "input.rapid_hold": {"zh": "连射按住键", "en": "Hold to fire", "ja": "連射キー"},
+    "input.follow_game": {"zh": "跟随游戏", "en": "Automatic", "ja": "ゲームに従う"},
+    "input.rapid_toggle": {"zh": "连射开关", "en": "Toggle auto-fire", "ja": "連射切替"},
+    "input.shoot": {"zh": "游戏射击键", "en": "the shoot key", "ja": "射撃キー"},
     "cheat.interval": {"zh": "间隔", "en": "Int", "ja": "間隔"},
     "cheat.frames": {"zh": "帧", "en": "f", "ja": "F"},
     "cheat.rapid_int_tip": {
@@ -132,16 +145,16 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "連射間隔フレーム数（小さいほど高速：1F≈50発/秒 · 2F≈25発/秒 · 4F≈12.5発/秒）",
     },
     "cheat.rapid_tip": {
-        "zh": "实时开关长按射击键自动连射（游戏内按 End 同步）",
-        "en": "Toggle hold-to-rapid-fire live (syncs with End in-game)",
-        "ja": "射撃キー長押し連射を切替（ゲーム内 End と同期）",
+        "zh": "按 {toggle} 切换连射，开启后按住{hold}持续射击。",
+        "en": "Press {toggle} to toggle auto-fire. Hold {hold} to shoot.",
+        "ja": "{toggle} で連射を切り替え、{hold}を長押しして連射します。",
     },
     "cheat.reveal": {"zh": "透视", "en": "Reveal Hidden", "ja": "隠し透視"},
-    "cheat.timer_f12": {"zh": "计时(F12)", "en": "Timer(F12)", "ja": "タイマー(F12)"},
+    "cheat.timer_label": {"zh": "计时 ({hk_timer})", "en": "Timer ({hk_timer})", "ja": "タイマー ({hk_timer})"},
     "cheat.timer_tip": {
-        "zh": "F12 随时开关 / Shift+F12 清零",
-        "en": "F12 toggle / Shift+F12 reset",
-        "ja": "F12 切替 / Shift+F12 リセット",
+        "zh": "{hk_timer} 随时开关 / {hk_reset_timer} 清零",
+        "en": "{hk_timer} toggle / {hk_reset_timer} reset",
+        "ja": "{hk_timer} 切替 / {hk_reset_timer} リセット",
     },
     "cheat.splits_btn": {"zh": "分段窗", "en": "Splits", "ja": "スプリット"},
     "cheat.splits_tip": {
@@ -150,9 +163,9 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "LiveSplit風の区間タイマーウィンドウを開く（PB比較・最前面表示対応）",
     },
     "cheat.hud_tip": {
-        "zh": "实时开关左上角完整 HUD（游戏内按 F9 同步）",
-        "en": "Toggle top-left HUD live (syncs with F9 in-game)",
-        "ja": "左上のHUD表示を切替（ゲーム内 F9 と同期）",
+        "zh": "实时开关左上角完整 HUD（游戏内按 {hk_hud} 同步）",
+        "en": "Toggle top-left HUD live (syncs with {hk_hud} in-game)",
+        "ja": "左上のHUD表示を切替（ゲーム内 {hk_hud} と同期）",
     },
     "cheat.default_state_tip": {
         "zh": "默认状态（游戏内按 {key_text} 随时开关）",
@@ -175,35 +188,35 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
     "live.reset_hit": {"zh": "清零", "en": "Reset", "ja": "0化"},
     "live.reset_hit_tip": {
-        "zh": "实时清零游戏内受击次数并回满血 (F10)",
-        "en": "Reset hit counter & refill shield HP live (F10)",
-        "ja": "被弾数をリセットし残機を全回復 (F10)",
+        "zh": "实时清零游戏内受击次数并回满血 ({hk_reset_hits})",
+        "en": "Reset hit counter & refill shield HP live ({hk_reset_hits})",
+        "ja": "被弾数をリセットし残機を全回復 ({hk_reset_hits})",
     },
-    "live.spd_down_tip": {"zh": "实时减速 (F5)", "en": "Slow down live (F5)", "ja": "減速 (F5)"},
+    "live.spd_down_tip": {"zh": "实时减速 ({hk_slower})", "en": "Slow down live ({hk_slower})", "ja": "減速 ({hk_slower})"},
     "live.spd_reset_tip": {
-        "zh": "点击一键还原 1x 原速 (Shift+F5)",
-        "en": "Click to restore 1x speed (Shift+F5)",
-        "ja": "クリックで 1x 等速に戻す (Shift+F5)",
+        "zh": "点击一键还原 1x 原速 ({hk_normal_speed})",
+        "en": "Click to restore 1x speed ({hk_normal_speed})",
+        "ja": "クリックで 1x 等速に戻す ({hk_normal_speed})",
     },
-    "live.spd_up_tip": {"zh": "实时加速 (F6)", "en": "Speed up live (F6)", "ja": "加速 (F6)"},
+    "live.spd_up_tip": {"zh": "实时加速 ({hk_faster})", "en": "Speed up live ({hk_faster})", "ja": "加速 ({hk_faster})"},
     "live.save_btn": {"zh": "存", "en": "Sav", "ja": "保存"},
     "live.save_tip": {
-        "zh": "F7 保存当前完整现场与预览图（可先按暂停键定格再存）",
-        "en": "F7 save full state & screenshot (can pause first)",
-        "ja": "F7 現在の完全ステートとスクリーンショットを保存（一時停止中も可）",
+        "zh": "{hk_save} 保存当前完整现场与预览图（可先按暂停键定格再存）",
+        "en": "{hk_save} save full state & screenshot (can pause first)",
+        "ja": "{hk_save} 現在の完全ステートとスクリーンショットを保存（一時停止中も可）",
     },
     "live.load_btn": {"zh": "读", "en": "Lod", "ja": "読込"},
     "live.load_tip": {
-        "zh": "F8 读当前槽位（延续原随机）；Shift+F8 保留现场并重抽随机",
-        "en": "F8 load slot (same RNG); Shift+F8 load & reroll RNG",
-        "ja": "F8 スロット読込（乱数維持）；Shift+F8 乱数再抽選して読込",
+        "zh": "{hk_load} 读当前槽位（延续原随机）；{hk_reroll} 保留现场并重抽随机",
+        "en": "{hk_load} load slot (same RNG); {hk_reroll} load & reroll RNG",
+        "ja": "{hk_load} スロット読込（乱数維持）；{hk_reroll} 乱数再抽選して読込",
     },
     "live.tp_on": {"zh": "瞬移:开", "en": "TP:ON", "ja": "TP:入"},
     "live.tp_off": {"zh": "瞬移:关", "en": "TP:OFF", "ja": "TP:切"},
     "live.tp_tip": {
-        "zh": "实时开关鼠标瞬移 (Shift+F3)",
-        "en": "Toggle mouse teleport live (Shift+F3)",
-        "ja": "マウスワープをリアルタイム切替 (Shift+F3)",
+        "zh": "实时开关鼠标瞬移 ({hk_teleport})",
+        "en": "Toggle mouse teleport live ({hk_teleport})",
+        "ja": "マウスワープをリアルタイム切替 ({hk_teleport})",
     },
     "live.copy_aux": {"zh": "附带资源", "en": "Assets", "ja": "付属"},
     "live.copy_aux_tip": {
@@ -220,15 +233,15 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "完全ステート：一時停止＋完全セーブ＋練習機能；最小：一時停止とセーブのみ；公式ランナー：元実行ファイル。",
     },
     "live.core_keys_tip": {
-        "zh": "点顶部「键位」可自定义暂停键；点「?」查看全部快捷键",
-        "en": "Click Keys above to change pause key; click ? for all hotkeys",
-        "ja": "上部の「キー」で一時停止キー変更、「?」で全ショートカット表示",
+        "zh": "在「键位与设置」自定义快捷键，点「?」查看当前键位",
+        "en": "Customize shortcuts in Settings. Click ? to see your bindings.",
+        "ja": "設定でキーを変更できます。「?」で現在のキーを表示します。",
     },
     "live.core_keys_pause": {"zh": "{key} 暂停 · ", "en": "{key} Pause · ", "ja": "{key} 停止 · "},
     "live.core_keys_fmt": {
-        "zh": "{pause_txt}F7 存 · F8/Shift+F8 读",
-        "en": "{pause_txt}F7 Save · F8/Shift+F8 Load",
-        "ja": "{pause_txt}F7 保存 · F8/Shift+F8 読込",
+        "zh": "{pause_txt}{hk_save} 存 · {hk_load}/{hk_reroll} 读",
+        "en": "{pause_txt}{hk_save} Save · {hk_load}/{hk_reroll} Load",
+        "ja": "{pause_txt}{hk_save} 保存 · {hk_load}/{hk_reroll} 読込",
     },
     "live.waiting_first_sync": {
         "zh": "游戏仍在启动，尚未收到首个联动状态",
@@ -246,9 +259,9 @@ _STRINGS: dict[str, dict[str, str]] = {
     "action.launch": {"zh": "补丁启动", "en": "Launch", "ja": "パッチ起動"},
     "action.saves": {"zh": "存档读档", "en": "Saves", "ja": "セーブ管理"},
     "action.saves_tip": {
-        "zh": "管理 50 个存档槽位（暂停定格 · F7 存 · F8 读 · Shift+F8 换随机）",
-        "en": "Manage 50 visual save slots (Pause · F7 Save · F8 Load · Shift+F8 Reroll)",
-        "ja": "50スロットのビジュアルセーブ管理（停止・F7保存・F8読込・Shift+F8再抽選）",
+        "zh": "管理 50 个存档槽位（暂停定格 · {hk_save} 存 · {hk_load} 读 · {hk_reroll} 换随机）",
+        "en": "Manage 50 visual save slots (Pause · {hk_save} Save · {hk_load} Load · {hk_reroll} Reroll)",
+        "ja": "50スロットのビジュアルセーブ管理（停止・{hk_save}保存・{hk_load}読込・{hk_reroll}再抽選）",
     },
     "action.rooms": {"zh": "查看房间", "en": "Rooms", "ja": "ルーム閲覧"},
     "action.rooms_tip": {
@@ -455,15 +468,15 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "ウィンドウが表示されない場合はプロセスを終了し、最小モードまたは公式ランナーをお試しください。",
     },
     "status.quick_slot_set": {
-        "zh": "F7/F8 快捷槽位已设为 #{slot}",
-        "en": "F7/F8 quick slot set to #{slot}",
-        "ja": "F7/F8 クイックスロットを #{slot} に設定しました",
+        "zh": "{hk_save}/{hk_load} 快捷槽位已设为 #{slot}",
+        "en": "{hk_save}/{hk_load} quick slot set to #{slot}",
+        "ja": "{hk_save}/{hk_load} クイックスロットを #{slot} に設定しました",
     },
     "status.cmd_save_sent": {"zh": "已发送槽位 #{slot} 存档指令", "en": "Sent save command for slot #{slot}", "ja": "スロット #{slot} の保存コマンドを送信"},
     "status.cmd_load_sent": {
-        "zh": "已发送槽位 #{slot} 读档指令 · F7/F8 绑定此槽位",
-        "en": "Sent load command for slot #{slot} · bound to F7/F8",
-        "ja": "スロット #{slot} の読込コマンドを送信（F7/F8 に割当）",
+        "zh": "已发送槽位 #{slot} 读档指令 · {hk_save}/{hk_load} 绑定此槽位",
+        "en": "Sent load command for slot #{slot} · bound to {hk_save}/{hk_load}",
+        "ja": "スロット #{slot} の読込コマンドを送信（{hk_save}/{hk_load} に割当）",
     },
     "status.cmd_write_fail": {"zh": "实时指令写入失败", "en": "Failed to write live command", "ja": "リアルタイム指令の書込に失敗"},
     "dlg.unsupported_launch": {"zh": "不支持启动", "en": "Launch not supported", "ja": "起動未対応"},
@@ -498,6 +511,46 @@ _STRINGS: dict[str, dict[str, str]] = {
     "override.save": {"zh": "存档", "en": "Save", "ja": "セーブ"},
 
     # ---- Input Settings Dialog ----
+    "input.tools": {"zh": "工具快捷键", "en": "Tool shortcuts", "ja": "ツールのキー"},
+    "input.game": {"zh": "游戏按键与操作", "en": "Game controls", "ja": "ゲーム操作"},
+    "input.keys_help": {"zh": "点击键位后按新键，可搭配 Shift。暂停使用单键。Backspace 清除，Esc 取消。", "en": "Click a binding, then press a key with or without Shift. Pause uses a single key. Backspace clears, Esc cancels.", "ja": "ボタンを押してキーを入力。Shift との組み合わせも可。一時停止は単独キー。Backspace で解除、Esc でキャンセル。"},
+    "input.apply": {"zh": "保存后重新「补丁启动」生效。F2、F4 留给游戏。", "en": "Launch Patched again to apply. F2 and F4 stay with the game.", "ja": "保存後に再度「パッチ起動」で反映。F2・F4 はゲーム用です。"},
+    "input.wait": {"zh": "请按键…", "en": "Press key…", "ja": "キー入力…"},
+    "input.unsupported": {"zh": "这个组合不可用。请用字母、数字、功能键、方向键或导航键。", "en": "Use a letter, digit, function key, arrow or navigation key.", "ja": "英数字、ファンクションキー、矢印キー、移動キーを使用してください。"},
+    "input.duplicate": {"zh": "{key} 同时分给了「{first}」和「{second}」，请改动其中一项。", "en": "{first} and {second} both use {key}. Change one binding.", "ja": "「{first}」と「{second}」が {key} で競合しています。一方を変更してください。"},
+    "input.section_state": {"zh": "暂停与存读档", "en": "Pause & saves", "ja": "一時停止とセーブ"},
+    "input.section_practice": {"zh": "练习辅助", "en": "Practice", "ja": "練習"},
+    "input.section_movement": {"zh": "变速与选房", "en": "Speed & navigation", "ja": "速度と移動"},
+    "input.section_hud": {"zh": "状态与计时", "en": "HUD & timer", "ja": "表示と計測"},
+    "input.legacy": {"zh": "游戏内槽位菜单仅在使用旧版存档面板时生效。", "en": "The in-game slots menu applies only to legacy saves.", "ja": "ゲーム内スロット一覧は従来のセーブ方式でのみ有効です。"},
+    "input.default_key": {"zh": "默认键为 {key}", "en": "Default key is {key}", "ja": "初期キーは {key}"},
+    "input.alias": {"zh": "游戏按键映射", "en": "Game key alias", "ja": "追加キー"},
+    "input.jc": {"zh": "一键 JC", "en": "Jump cancel", "ja": "ワンキー JC"},
+    "input.bh": {"zh": "一键 BH", "en": "Bunny hop", "ja": "ワンキー BH"},
+    "input.save": {"zh": "保存现场", "en": "Save state", "ja": "ステート保存"},
+    "input.load": {"zh": "读档", "en": "Load state", "ja": "ステート読込"},
+    "input.reroll": {"zh": "读档并重抽随机", "en": "Load & reroll RNG", "ja": "読込・乱数再抽選"},
+    "input.slot_menu": {"zh": "游戏内槽位菜单", "en": "In-game slots", "ja": "スロット一覧"},
+    "input.god": {"zh": "无敌开关", "en": "God mode", "ja": "無敵切替"},
+    "input.shield": {"zh": "切换护盾命数", "en": "Cycle shield HP", "ja": "シールド残機変更"},
+    "input.jump": {"zh": "无限跳", "en": "Infinite jump", "ja": "無限ジャンプ"},
+    "input.teleport": {"zh": "鼠标瞬移开关", "en": "Mouse teleport", "ja": "マウスワープ"},
+    "input.reveal": {"zh": "透视隐藏机关", "en": "Reveal hazards", "ja": "隠しトラップ表示"},
+    "input.hits": {"zh": "受击计数开关", "en": "Hit counter", "ja": "被弾カウント"},
+    "input.reset_hits": {"zh": "受击清零与回血", "en": "Reset hits & HP", "ja": "被弾リセット・回復"},
+    "input.hud": {"zh": "状态条", "en": "HUD", "ja": "HUD 表示"},
+    "input.timer": {"zh": "计时开关", "en": "Toggle timer", "ja": "タイマー切替"},
+    "input.reset_timer": {"zh": "计时清零", "en": "Reset timer", "ja": "タイマーリセット"},
+    "input.slower": {"zh": "减速", "en": "Slow down", "ja": "減速"},
+    "input.faster": {"zh": "加速", "en": "Speed up", "ja": "加速"},
+    "input.normal_speed": {"zh": "恢复原速", "en": "Restore 1×", "ja": "等速に戻す"},
+    "input.normal_speed_alt": {"zh": "恢复原速（备用）", "en": "Restore 1× (alt)", "ja": "等速に戻す（予備）"},
+    "input.previous_room": {"zh": "上一房间", "en": "Previous room", "ja": "前のルーム"},
+    "input.next_room": {"zh": "下一房间", "en": "Next room", "ja": "次のルーム"},
+    "input.home": {"zh": "回到选房起点", "en": "Selected start", "ja": "選択地点に戻る"},
+    "input.rewind": {"zh": "时间轴后退 5 秒", "en": "Timeline −5 s", "ja": "時間軸 −5 秒"},
+    "input.forward": {"zh": "时间轴快进 5 秒", "en": "Timeline +5 s", "ja": "時間軸 +5 秒"},
+    "saves.quick_label": {"zh": "{hk_save}/{hk_load}", "en": "{hk_save}/{hk_load}", "ja": "{hk_save}/{hk_load}"},
     "input.title": {"zh": "游戏键位与练习输入", "en": "Keybinds & Practice Input", "ja": "キー設定と練習入力"},
     "input.hint": {
         "zh": "新增键和游戏原键都可操作。保存后，用「补丁启动」重新生成补丁即可生效。",
@@ -518,11 +571,6 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
     "input.pause": {"zh": "暂停", "en": "Pause", "ja": "一時停止"},
     "input.conflict_title": {"zh": "键位有冲突", "en": "Key Conflict", "ja": "キー競合"},
-    "input.pause_conflict": {
-        "zh": "暂停键不能与映射键、微移键、JC 键或 BH 键冲突",
-        "en": "Pause key cannot conflict with alias, nudge, JC, or BH keys",
-        "ja": "一時停止キーは追加キー・微移動・JC・BH キーと重複できません",
-    },
 
     # ---- Help Dialog ----
     "help.title": {
@@ -544,17 +592,17 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
     "help.step3_title": {"zh": "暂停与存读", "en": "Pause & Savestate", "ja": "停止とステート"},
     "help.step3_sub": {
-        "zh": "{pause} 暂停 · F7 存档\nF8 / Shift+F8 读档",
-        "en": "{pause} Pause · F7 Save\nF8 / Shift+F8 Load",
-        "ja": "{pause} 停止 · F7 保存\nF8 / Shift+F8 読込",
+        "zh": "{pause} 暂停 · {hk_save} 存档\n{hk_load} / {hk_reroll} 读档",
+        "en": "{pause} Pause · {hk_save} Save\n{hk_load} / {hk_reroll} Load",
+        "ja": "{pause} 停止 · {hk_save} 保存\n{hk_load} / {hk_reroll} 読込",
     },
     "help.sec_core": {"zh": "暂停与完整回档", "en": "Global Pause & Full Savestates", "ja": "一時停止と完全ステートセーブ"},
     "help.sec_core_sub": {"zh": "GM8 与 GMS 1.4 / 2 通用", "en": "Works on GM8 & GMS 1.4 / 2", "ja": "GM8・GMS 1.4 / 2 共通"},
     "help.core_pause": {"zh": "暂停 / 继续", "en": "Pause / Resume", "ja": "一時停止 / 再開"},
     "help.core_pause_desc": {
-        "zh": "定格画面、逻辑与音乐，暂停中可按 F7 存档",
-        "en": "Freezes visuals, logic & music; press F7 while paused to save",
-        "ja": "画面・処理・BGMを完全停止。停止中に F7 で保存可能",
+        "zh": "定格画面、逻辑与音乐，暂停中可按 {hk_save} 存档",
+        "en": "Freezes visuals, logic & music; press {hk_save} while paused to save",
+        "ja": "画面・処理・BGMを完全停止。停止中に {hk_save} で保存可能",
     },
     "help.core_save": {"zh": "存档", "en": "Save State", "ja": "ステート保存"},
     "help.core_save_desc": {
@@ -576,25 +624,14 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
     "help.sec_keys": {"zh": "快捷键", "en": "Hotkeys", "ja": "ショートカットキー"},
     "help.grp_practice": {"zh": "练习功能", "en": "Practice", "ja": "練習機能"},
-    "help.k_god": {"zh": "开关无敌（填命数即限命护盾）", "en": "Toggle God Mode (or HP Shield)", "ja": "無敵切替（残機入力時はシールド）"},
-    "help.k_hit": {"zh": "清零受击并回血 / 开关计次", "en": "Reset hits & HP / Toggle counter", "ja": "被弾0化＆回復 / カウント切替"},
-    "help.k_jump": {"zh": "无限跳", "en": "Infinite Jump", "ja": "無限ジャンプ"},
-    "help.k_rapid": {"zh": "按住射击连射", "en": "Hold Shoot to Auto-Fire", "ja": "射撃長押しで連射"},
-    "help.k_tp": {"zh": "开关鼠标瞬移", "en": "Toggle Mouse Teleport", "ja": "マウスワープ切替"},
-    "help.k_reveal": {"zh": "透视隐藏刺与假墙", "en": "Reveal hidden spikes & fake blocks", "ja": "隠し針・偽ブロック透視"},
     "help.grp_flow": {"zh": "变速、切房与界面", "en": "Speed, Rooms & HUD", "ja": "速度・ルーム移動・HUD"},
-    "help.k_speed": {"zh": "减速 / 加速（Shift 还原 1x）", "en": "Slower / Faster (Shift resets 1x)", "ja": "減速 / 加速（Shift で 1x）"},
-    "help.k_tl": {"zh": "时间轴前后跳 5 秒", "en": "Timeline jump -5s / +5s", "ja": "タイムラインを前後5秒移動"},
-    "help.k_room": {"zh": "上一房 / 下一房", "en": "Previous / Next room", "ja": "前 / 次のルームへ移動"},
-    "help.k_home": {"zh": "返回起始点", "en": "Return to selected room start", "ja": "選択ルームの開始地点へ戻る"},
-    "help.k_hud": {"zh": "状态条 / 计时器（Shift+F12 清零）", "en": "HUD / Timer (Shift+F12 resets)", "ja": "HUD / タイマー（Shift+F12 0化）"},
     "help.k_native": {"zh": "保留给原游戏（重启 / 全屏）", "en": "Kept for game (Restart / Fullscreen)", "ja": "ゲーム本来の機能（再起動 / 全画面）"},
     "help.sec_notes": {"zh": "补充说明", "en": "Notes", "ja": "補足"},
     "help.note_slot_k": {"zh": "快捷槽位", "en": "Quick Slot", "ja": "クイックスロット"},
     "help.note_slot_v": {
-        "zh": "在「存档读档」点击任意卡片可将其标红，之后 F7 / F8 默认作用于该槽位（默认 #01）。",
-        "en": "Click any slot card in Saves to highlight it as your active F7/F8 quick slot (default #01).",
-        "ja": "「セーブ管理」で任意のカードをクリックすると赤枠になり、F7/F8 の対象になります（初期 #01）。",
+        "zh": "在「存档读档」点击任意卡片可将其标红，之后 {hk_save} / {hk_load} 默认作用于该槽位（默认 #01）。",
+        "en": "Click any slot card in Saves to highlight it as your active {hk_save}/{hk_load} quick slot (default #01).",
+        "ja": "「セーブ管理」で任意のカードをクリックすると赤枠になり、{hk_save}/{hk_load} の対象になります（初期 #01）。",
     },
     "help.note_safe_k": {"zh": "原件保护", "en": "File Safety", "ja": "元ファイル保護"},
     "help.note_safe_v": {
@@ -604,9 +641,9 @@ _STRINGS: dict[str, dict[str, str]] = {
     },
     "help.note_keys_k": {"zh": "键位设置", "en": "Keybinds", "ja": "キー設定"},
     "help.note_keys_v": {
-        "zh": "点顶部「键位」可改游戏按键、暂停键、A/D 单像素移动、一键 JC 与一键 BH 落地连跳（重启生效）。",
-        "en": "Click Keys above for key aliases, pause key, 1px nudge, 1-key JC & 1-key BH (re-launch to apply).",
-        "ja": "上部の「キー」から追加キー・一時停止・1px微移動・ワンキーJC/BHを設定できます（再起動で反映）。",
+        "zh": "在「键位与设置」中调整工具快捷键和游戏操作。保存后重新「补丁启动」生效。",
+        "en": "Change shortcuts and game controls in Keys. Launch Patched again to apply.",
+        "ja": "「キー設定」で各機能のキーを変更し、再度「パッチ起動」で反映します。",
     },
     "help.note_audio_k": {"zh": "外置音频", "en": "External Audio", "ja": "外部オーディオ"},
     "help.note_audio_v": {
@@ -631,9 +668,9 @@ _STRINGS: dict[str, dict[str, str]] = {
     "saves.header": {"zh": "存档栏目", "en": "Save Slots", "ja": "セーブスロット"},
     "saves.header_game": {"zh": "存档快照 · {name}", "en": "Savestates · {name}", "ja": "ステート · {name}"},
     "saves.quick_tip": {
-        "zh": "当前 F7/F8 快捷槽位（点击任意卡片可切换；点此跳转到当前快捷槽位页）",
-        "en": "Active F7/F8 quick slot (click any card to switch; click here to jump to its page)",
-        "ja": "現在の F7/F8 対象スロット（カードクリックで切替・ここを押すと対象ページへ移動）",
+        "zh": "当前 {hk_save}/{hk_load} 快捷槽位（点击任意卡片可切换；点此跳转到当前快捷槽位页）",
+        "en": "Active {hk_save}/{hk_load} quick slot (click any card to switch; click here to jump to its page)",
+        "ja": "現在の {hk_save}/{hk_load} 対象スロット（カードクリックで切替・ここを押すと対象ページへ移動）",
     },
     "saves.only_used": {"zh": "仅看已存", "en": "Used Only", "ja": "保存済のみ"},
     "saves.boss_btn": {"zh": "Boss阶段", "en": "Boss Phases", "ja": "ボス段階"},
@@ -643,19 +680,19 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "ボスタイムラインのキーフレームから指定フェーズを直接練習",
     },
     "saves.footer_default": {
-        "zh": "P 暂停 · F7 存现场 · F8 读档 · Shift+F8 换随机（每 2 秒自动同步）",
-        "en": "P Pause · F7 Save · F8 Load · Shift+F8 Reroll (auto-syncs every 2s)",
-        "ja": "P 一時停止 · F7 保存 · F8 読込 · Shift+F8 再抽選（2秒ごと自動同期）",
+        "zh": "{hk_pause} 暂停 · {hk_save} 存现场 · {hk_load} 读档 · {hk_reroll} 换随机（每 2 秒自动同步）",
+        "en": "{hk_pause} Pause · {hk_save} Save · {hk_load} Load · {hk_reroll} Reroll (auto-syncs every 2s)",
+        "ja": "{hk_pause} 一時停止 · {hk_save} 保存 · {hk_load} 読込 · {hk_reroll} 再抽選（2秒ごと自動同期）",
     },
     "saves.footer_tip": {
-        "zh": "点击任意卡片可设为 F7/F8 快捷槽位（红框）",
-        "en": "Click any card to set F7/F8 quick slot (red border)",
-        "ja": "カードをクリックして F7/F8 対象に設定（赤枠）",
+        "zh": "点击任意卡片可设为 {hk_save}/{hk_load} 快捷槽位（红框）",
+        "en": "Click any card to set {hk_save}/{hk_load} quick slot (red border)",
+        "ja": "カードをクリックして {hk_save}/{hk_load} 対象に設定（赤枠）",
     },
     "saves.footer_full": {
-        "zh": "{tip} · P 暂停 · F7 存 · F8/Shift+F8 读 · {path}",
-        "en": "{tip} · P Pause · F7 Save · F8/Shift+F8 Load · {path}",
-        "ja": "{tip} · P 停止 · F7 保存 · F8/Shift+F8 読込 · {path}",
+        "zh": "{tip} · {hk_pause} 暂停 · {hk_save} 存 · {hk_load}/{hk_reroll} 读 · {path}",
+        "en": "{tip} · {hk_pause} Pause · {hk_save} Save · {hk_load}/{hk_reroll} Load · {path}",
+        "ja": "{tip} · {hk_pause} 停止 · {hk_save} 保存 · {hk_load}/{hk_reroll} 読込 · {path}",
     },
     "saves.footer_live": {
         "zh": "{tip} · 已连接 PID {pid} · {path}",
@@ -668,18 +705,18 @@ _STRINGS: dict[str, dict[str, str]] = {
         "ja": "{tip} · サムネイルをクリックで拡大 · {path}",
     },
     "saves.empty_list": {
-        "zh": "当前还没有已保存的存档。\n进游戏后按 F7 即可保存进度并自动截屏，卡片会立刻出现在这里。",
-        "en": "No savestates yet.\nPress F7 in-game to save state & capture a screenshot; slots appear here automatically.",
-        "ja": "保存済みステートはまだありません。\nゲーム内で F7 を押すと現在の状態とスクショが保存され、ここに表示されます。",
+        "zh": "当前还没有已保存的存档。\n进游戏后按 {hk_save} 即可保存进度并自动截屏，卡片会立刻出现在这里。",
+        "en": "No savestates yet.\nPress {hk_save} in-game to save state & capture a screenshot; slots appear here automatically.",
+        "ja": "保存済みステートはまだありません。\nゲーム内で {hk_save} を押すと現在の状態とスクショが保存され、ここに表示されます。",
     },
-    "saves.card_tip": {"zh": "点击此槽位设为 F7/F8 快捷槽位", "en": "Click to set as F7/F8 quick slot", "ja": "クリックで F7/F8 クイックスロットに設定"},
+    "saves.card_tip": {"zh": "点击此槽位设为 {hk_save}/{hk_load} 快捷槽位", "en": "Click to set as {hk_save}/{hk_load} quick slot", "ja": "クリックで {hk_save}/{hk_load} クイックスロットに設定"},
     "saves.thumb_zoom_tip": {"zh": "点击放大查看完整画面快照", "en": "Click to zoom snapshot", "ja": "クリックで拡大表示"},
-    "saves.thumb_no_shot": {"zh": "暂无截图\n运行中按 F7 抓拍", "en": "No screenshot\nPress F7 in-game", "ja": "画像なし\nゲーム内 F7 で撮影"},
+    "saves.thumb_no_shot": {"zh": "暂无截图\n运行中按 {hk_save} 抓拍", "en": "No screenshot\nPress {hk_save} in-game", "ja": "画像なし\nゲーム内 {hk_save} で撮影"},
     "saves.thumb_empty": {"zh": "空槽位 #{slot:02d}\n点击设为快捷槽", "en": "Empty #{slot:02d}\nClick to bind", "ja": "空き #{slot:02d}\nクリックで割当"},
     "saves.quick_tag_tip": {
-        "zh": "当前 F7 存档 / F8 读档的默认目标槽位",
-        "en": "Default target slot for F7 Save / F8 Load",
-        "ja": "現在の F7 保存 / F8 読込の対象スロット",
+        "zh": "当前 {hk_save} 存档 / {hk_load} 读档的默认目标槽位",
+        "en": "Default target slot for {hk_save} Save / {hk_load} Load",
+        "ja": "現在の {hk_save} 保存 / {hk_load} 読込の対象スロット",
     },
     "saves.rename_tip": {"zh": "点击修改存档名称", "en": "Click to rename slot", "ja": "クリックでスロット名を変更"},
     "saves.empty_title": {"zh": "空槽位", "en": "Empty Slot", "ja": "空きスロット"},
@@ -702,14 +739,14 @@ _STRINGS: dict[str, dict[str, str]] = {
     "saves.btn_load_tip_live": {"zh": "实时读档", "en": "Load state live", "ja": "リアルタイム読込"},
     "saves.btn_load_tip_cold": {"zh": "直接启动到此存档", "en": "Launch directly into this save", "ja": "このセーブから直接起動"},
     "saves.empty_sub_quick": {
-        "zh": "当前 F7/F8 快捷槽位。游戏内按 F7 存档，按 F8 读档。",
-        "en": "Active F7/F8 quick slot. Press F7 to save and F8 to load in-game.",
-        "ja": "現在の F7/F8 クイックスロット。ゲーム内で F7 保存・F8 読込。",
+        "zh": "当前 {hk_save}/{hk_load} 快捷槽位。游戏内按 {hk_save} 存档，按 {hk_load} 读档。",
+        "en": "Active {hk_save}/{hk_load} quick slot. Press {hk_save} to save and {hk_load} to load in-game.",
+        "ja": "現在の {hk_save}/{hk_load} クイックスロット。ゲーム内で {hk_save} 保存・{hk_load} 読込。",
     },
     "saves.empty_sub_idle": {
-        "zh": "点击此卡片设为 F7/F8 快捷槽位，或点下方「存档」。",
-        "en": "Click to set as F7/F8 quick slot, or click Save below.",
-        "ja": "クリックで F7/F8 対象に設定、または下の「保存」を押します。",
+        "zh": "点击此卡片设为 {hk_save}/{hk_load} 快捷槽位，或点下方「存档」。",
+        "en": "Click to set as {hk_save}/{hk_load} quick slot, or click Save below.",
+        "ja": "クリックで {hk_save}/{hk_load} 対象に設定、または下の「保存」を押します。",
     },
     "saves.preview_title": {"zh": "快照预览 · #{slot:02d} {title}", "en": "Snapshot Preview · #{slot:02d} {title}", "ja": "プレビュー · #{slot:02d} {title}"},
     "saves.overwrite_title": {"zh": "覆盖存档", "en": "Overwrite Save", "ja": "上書き確認"},
@@ -731,9 +768,9 @@ _STRINGS: dict[str, dict[str, str]] = {
     "saves.delete_fail": {"zh": "删除失败", "en": "Delete Failed", "ja": "削除失敗"},
     "boss.title": {"zh": "Boss 分阶段快跳练习", "en": "Boss Phase Jump", "ja": "ボスフェーズ指定練習"},
     "boss.tip_live": {
-        "zh": "选择 Boss 时间轴与阶段关键帧，双击即可实时切入该阶段（无需重启），再按 F7 存成固定练点。",
-        "en": "Pick a Boss timeline and keyframe; double-click to jump live without restarting, then press F7 to save.",
-        "ja": "ボスタイムラインとキーフレームを選び、ダブルクリックで即移動（再起動不要）。F7 で固定練習点に保存できます。",
+        "zh": "选择 Boss 时间轴与阶段关键帧，双击即可实时切入该阶段（无需重启），再按 {hk_save} 存成固定练点。",
+        "en": "Pick a Boss timeline and keyframe; double-click to jump live without restarting, then press {hk_save} to save.",
+        "ja": "ボスタイムラインとキーフレームを選び、ダブルクリックで即移動（再起動不要）。{hk_save} で固定練習点に保存できます。",
     },
     "boss.tip_cold": {
         "zh": "选择 Boss 时间轴与阶段关键帧，双击即可直接启动到该阶段。",
@@ -849,11 +886,11 @@ _STRINGS: dict[str, dict[str, str]] = {
     "splits.col_delta": {"zh": "差值", "en": "Delta", "ja": "差分"},
     "splits.col_time": {"zh": "用时", "en": "Time", "ja": "タイム"},
     "splits.cur_seg": {"zh": "当前分段: {name}", "en": "Current: {name}", "ja": "現在区間: {name}"},
-    "splits.start": {"zh": "开始 (F12)", "en": "Start (F12)", "ja": "開始 (F12)"},
-    "splits.pause": {"zh": "暂停 (F12)", "en": "Pause (F12)", "ja": "一時停止 (F12)"},
+    "splits.start": {"zh": "开始 ({hk_timer})", "en": "Start ({hk_timer})", "ja": "開始 ({hk_timer})"},
+    "splits.pause": {"zh": "暂停 ({hk_timer})", "en": "Pause ({hk_timer})", "ja": "一時停止 ({hk_timer})"},
     "splits.split": {"zh": "分段", "en": "Split", "ja": "ラップ"},
     "splits.split_tip": {"zh": "手动记下当前分段", "en": "Record split manually", "ja": "手動で現在区間を記録"},
-    "splits.reset_tip": {"zh": "清零计时与分段 (Shift+F12)", "en": "Reset timer & splits (Shift+F12)", "ja": "タイマーと区間をリセット (Shift+F12)"},
+    "splits.reset_tip": {"zh": "清零计时与分段 ({hk_reset_timer})", "en": "Reset timer & splits ({hk_reset_timer})", "ja": "タイマーと区間をリセット ({hk_reset_timer})"},
     "splits.save_pb": {"zh": "存PB", "en": "Save PB", "ja": "PB保存"},
     "splits.save_pb_tip": {
         "zh": "将本轮各分段与总时间保存为个人最佳纪录 (PB)",
@@ -868,7 +905,7 @@ _STRINGS: dict[str, dict[str, str]] = {
     "tab.settings": {"zh": "键位与设置", "en": "Settings", "ja": "設定"},
     "settings.lang": {"zh": "界面语言", "en": "Language", "ja": "表示言語"},
     "settings.keys_title": {"zh": "改键、单像素微移与一键 JC / BH", "en": "Keybinds, 1px Nudge & 1-Key JC/BH", "ja": "キー設定・1px微移動・ワンキーJC/BH"},
-    "settings.keys_sub": {"zh": "自定义额外按键、A/D 微移与全局暂停键", "en": "Extra bindings, A/D nudge, and pause key", "ja": "追加キー、A/D微移動、一時停止キーを変更"},
+    "settings.keys_sub": {"zh": "调整工具快捷键、游戏按键与练习操作", "en": "Shortcuts, game controls and practice inputs", "ja": "ショートカット・ゲーム操作・練習キーの変更"},
     "settings.rapid_title": {"zh": "长按连射间隔", "en": "Rapid Fire Interval", "ja": "連射間隔"},
     "settings.override_title": {"zh": "高级识别覆盖", "en": "Detection Overrides", "ja": "自動検出の上書き"},
     "settings.override_sub": {"zh": "手动指定玩家对象、死亡脚本或存档脚本", "en": "Manually pick player object, death or save script", "ja": "プレイヤー・死亡・セーブスクリプトを手動指定"},
@@ -1068,6 +1105,8 @@ def tr(_key: str, /, **kwargs) -> str:
         text = _key
     else:
         text = entry.get(_current_lang) or entry.get("zh") or _key
+    if "{hk_" in text:
+        return text.format(**_key_labels, **kwargs)
     return text.format(**kwargs) if kwargs else text
 
 

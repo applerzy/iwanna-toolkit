@@ -17,7 +17,10 @@ from PySide6.QtWidgets import (
 )
 
 from .. import updater
-from ..cheats import DEFAULT_PAUSE_KEY, INPUT_KEYS, LIVE_OPTION_FIELDS, PAUSE_KEYS, CheatConfig, InputSettings
+from ..cheats import (
+    DEFAULT_PAUSE_KEY, INPUT_KEYS, LIVE_OPTION_FIELDS, PAUSE_KEYS, CheatConfig, InputSettings, minimal_config,
+)
+from ..hotkeys import key_name
 from ..detector import HELPERS
 from ..gm8 import opengmk
 from ..gms.patcher import isolated_save_name, repair_gms_runner_pe
@@ -25,7 +28,8 @@ from ..models import replace_file, workspace_temp
 from ..web.server import (
     GM8, SAMPLES, ProjectCache, gms_runner, output_directory, publish_files, publish_patch,
 )
-from .i18n import APP_VERSION, LANGUAGES, get_lang, set_lang, tr, tr_backend
+from .i18n import APP_VERSION, LANGUAGES, get_lang, set_lang, set_shortcuts, tr, tr_backend
+from .input_dialog import InputDialog, action_label
 from .inspector_window import InspectorWindow
 from .library_widget import UnifiedLibraryWidget
 from .pixel_art import apple_icon, apple_pixmap, nav_icon, pixel_icon, pixel_pixmap
@@ -271,7 +275,9 @@ class PatchWorker(QThread):
                 self.started_at = monotonic()
                 if full_state:
                     args = opengmk.launch_args(entry.source.path, Path(executable), sl_dir,
-                                              self._config.start_slot, pause_key=self._config.pause_key)
+                                              self._config.start_slot, pause_key=self._config.pause_key,
+                                              inputs=(minimal_config(self._config).inputs if self._config.safe_minimal
+                                                      else self._config.inputs))
                     child_env = opengmk.isolated_env(out, sl_dir)
                     with (sl_dir / "runner.log").open("wb") as log:
                         self.process = subprocess.Popen(
@@ -465,7 +471,7 @@ class OverrideDialog(QDialog):
 class HelpDialog(QDialog):
     """Top-tier quick-reference manual: scannable, concise, and synced with live hotkeys."""
 
-    def __init__(self, parent=None, *, pause_key: int = DEFAULT_PAUSE_KEY):
+    def __init__(self, parent=None, *, pause_key: int = DEFAULT_PAUSE_KEY, inputs: InputSettings = InputSettings()):
         super().__init__(parent)
         self.setWindowTitle(tr("help.title"))
         self.setWindowIcon(pixel_icon("cherry", 2))
@@ -567,14 +573,14 @@ class HelpDialog(QDialog):
         core_grid.setVerticalSpacing(6)
         core_items = (
             (pause_label, tr("help.core_pause"), tr("help.core_pause_desc")),
-            ("F7", tr("help.core_save"), tr("help.core_save_desc")),
-            ("F8", tr("help.core_load"), tr("help.core_load_desc")),
-            ("Shift+F8", tr("help.core_reroll"), tr("help.core_reroll_desc")),
+            (key_name(inputs.hotkey("save")), tr("help.core_save"), tr("help.core_save_desc")),
+            (key_name(inputs.hotkey("load")), tr("help.core_load"), tr("help.core_load_desc")),
+            (key_name(inputs.hotkey("reroll")), tr("help.core_reroll"), tr("help.core_reroll_desc")),
         )
         for i, (k_txt, name_txt, note_txt) in enumerate(core_items):
             cell = QHBoxLayout()
             cell.setSpacing(8)
-            cell.addWidget(keycap(k_txt, accent=True, width=86), 0, Qt.AlignmentFlag.AlignTop)
+            cell.addWidget(keycap(k_txt, accent=True, width=106), 0, Qt.AlignmentFlag.AlignTop)
             txt = QVBoxLayout()
             txt.setSpacing(1)
             t1 = QLabel(name_txt)
@@ -602,7 +608,7 @@ class HelpDialog(QDialog):
             for k_txt, desc_txt in pairs:
                 r = QHBoxLayout()
                 r.setSpacing(8)
-                r.addWidget(keycap(k_txt, accent=False, width=126), 0, Qt.AlignmentFlag.AlignVCenter)
+                r.addWidget(keycap(k_txt, accent=False, width=108), 0, Qt.AlignmentFlag.AlignVCenter)
                 d = QLabel(desc_txt)
                 d.setWordWrap(True)
                 d.setStyleSheet("font-size:11.5px; color:#38322e;")
@@ -611,22 +617,17 @@ class HelpDialog(QDialog):
             col.addStretch(1)
             parent_row.addLayout(col, 1)
 
-        add_group(cols, tr("help.grp_practice"), (
-            ("F1 / Shift+F1", tr("help.k_god")),
-            ("F10 / Shift+F10", tr("help.k_hit")),
-            ("Insert", tr("help.k_jump")),
-            ("End", tr("help.k_rapid")),
-            ("Shift+F3", tr("help.k_tp")),
-            ("F3", tr("help.k_reveal")),
-        ))
-        add_group(cols, tr("help.grp_flow"), (
-            ("F5 / F6", tr("help.k_speed")),
-            ("[ / ]", tr("help.k_tl")),
-            ("PgUp / PgDn", tr("help.k_room")),
-            ("Home", tr("help.k_home")),
-            ("F9 / F12", tr("help.k_hud")),
+        def rows(*names):
+            return [(key_name(inputs.hotkey(name)), action_label(name)) for name in names]
+
+        add_group(cols, tr("help.grp_practice"), rows(
+            "god", "shield", "hits", "reset_hits", "jump", "rapid",
+            "teleport", "reveal", "hud", "timer", "reset_timer"))
+        add_group(cols, tr("help.grp_flow"), [
+            *rows("slower", "faster", "normal_speed", "normal_speed_alt", "rewind",
+                  "forward", "previous_room", "next_room", "home", "slot_menu"),
             ("F2 / F4", tr("help.k_native")),
-        ))
+        ])
         keys_box.addLayout(cols)
 
         # ---- 4. Concise Practical Notes ----
@@ -663,123 +664,6 @@ class HelpDialog(QDialog):
         btn_ok.clicked.connect(self.accept)
         foot.addWidget(btn_ok)
         outer.addLayout(foot)
-
-
-class InputDialog(QDialog):
-    def __init__(self, current: InputSettings, parent=None, *, pause_key=DEFAULT_PAUSE_KEY):
-        super().__init__(parent)
-        self.settings = current
-        self.pause_key = pause_key
-        self.setWindowTitle(tr("input.title"))
-        self.setMinimumWidth(385)
-        outer = QVBoxLayout(self)
-        hint = QLabel(tr("input.hint"))
-        hint.setWordWrap(True)
-        outer.addWidget(hint)
-        grid = QGridLayout()
-        grid.addWidget(QLabel(tr("input.game_key")), 0, 0)
-        grid.addWidget(QLabel(tr("input.new_key")), 0, 1)
-        self.aliases = []
-        defaults = (37, 39, 38, 40, 16, 90)
-        targets = {target for _, target in current.aliases}
-        rows = (*current.aliases, *((0, target) for target in defaults if target not in targets))
-        for row, (source, target) in enumerate(rows[:max(6, len(current.aliases))], 1):
-            game_key, new_key = self.key_box(target), self.key_box(source, optional=True)
-            self.aliases.append((game_key, new_key))
-            grid.addWidget(game_key, row, 0)
-            grid.addWidget(new_key, row, 1)
-        outer.addLayout(grid)
-        self.nudge = QCheckBox(tr("input.enable_nudge"))
-        self.nudge.setChecked(current.nudge)
-        outer.addWidget(self.nudge)
-        nudges = QHBoxLayout()
-        self.left = self.key_box(current.nudge_left)
-        self.right = self.key_box(current.nudge_right)
-        for label, box in ((tr("input.nudge_left"), self.left), (tr("input.nudge_right"), self.right)):
-            nudges.addWidget(QLabel(label))
-            nudges.addWidget(box)
-        outer.addLayout(nudges)
-        jc_row = QHBoxLayout()
-        self.jc = QCheckBox(tr("input.enable_jc"))
-        self.jc.setChecked(current.jump_cancel)
-        self.jc_key = self.key_box(current.jump_cancel_key)
-        jc_row.addWidget(self.jc)
-        jc_row.addWidget(self.jc_key)
-        outer.addLayout(jc_row)
-        bh_row = QHBoxLayout()
-        self.bh = QCheckBox(tr("input.enable_bh"))
-        self.bh.setChecked(current.bunny_hop)
-        self.bh_key = self.key_box(current.bunny_hop_key)
-        bh_row.addWidget(self.bh)
-        bh_row.addWidget(self.bh_key)
-        outer.addLayout(bh_row)
-        jc_hint = QLabel(tr("input.jc_hint"))
-        jc_hint.setWordWrap(True)
-        outer.addWidget(jc_hint)
-        row = QHBoxLayout()
-        self.pause = self.key_box(pause_key, optional=True, keys=PAUSE_KEYS)
-        row.addWidget(QLabel(tr("input.pause")))
-        row.addWidget(self.pause)
-        outer.addLayout(row)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-                                   | QDialogButtonBox.StandardButton.RestoreDefaults)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText(tr("common.save"))
-        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("common.cancel"))
-        reset = buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults)
-        reset.setText(tr("common.restore_defaults"))
-        reset.clicked.connect(self.reset)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        outer.addWidget(buttons)
-
-    @staticmethod
-    def key_box(selected, optional=False, keys=INPUT_KEYS):
-        box = QComboBox()
-        if optional:
-            box.addItem("—", 0)
-        for key, label in sorted(keys.items()):
-            box.addItem(label, key)
-        box.setCurrentIndex(box.findData(selected))
-        return box
-
-    def reset(self):
-        for _, new_key in self.aliases:
-            new_key.setCurrentIndex(new_key.findData(0))
-        defaults = InputSettings()
-        for box, value in ((self.left, defaults.nudge_left), (self.right, defaults.nudge_right),
-                           (self.jc_key, defaults.jump_cancel_key), (self.bh_key, defaults.bunny_hop_key),
-                           (self.pause, DEFAULT_PAUSE_KEY)):
-            box.setCurrentIndex(box.findData(value))
-        self.nudge.setChecked(False)
-        self.jc.setChecked(False)
-        self.bh.setChecked(False)
-
-    def accept(self):
-        try:
-            self.settings = InputSettings(
-                aliases=tuple((new.currentData(), game.currentData()) for game, new in self.aliases
-                              if new.currentData()),
-                nudge=self.nudge.isChecked(), nudge_left=self.left.currentData(), nudge_right=self.right.currentData(),
-                jump_cancel=self.jc.isChecked(), jump_cancel_key=self.jc_key.currentData(),
-                bunny_hop=self.bh.isChecked(), bunny_hop_key=self.bh_key.currentData(),
-            )
-        except ValueError as exc:
-            QMessageBox.warning(self, tr("input.conflict_title"), str(exc))
-            return
-        pause_key = self.pause.currentData()
-        if pause_key:
-            used = {src for src, _ in self.settings.aliases} | {dst for _, dst in self.settings.aliases}
-            if self.settings.nudge:
-                used.update((self.settings.nudge_left, self.settings.nudge_right))
-            if self.settings.jump_cancel:
-                used.add(self.settings.jump_cancel_key)
-            if self.settings.bunny_hop:
-                used.add(self.settings.bunny_hop_key)
-            if pause_key in used:
-                QMessageBox.warning(self, tr("input.conflict_title"), tr("input.pause_conflict"))
-                return
-        self.pause_key = pause_key
-        super().accept()
 
 
 class _StatusLabel(QLabel):
@@ -833,6 +717,9 @@ class TrainerWindow(QMainWindow):
         pause_key = cfg.get("pause_key", DEFAULT_PAUSE_KEY)
         self._pause_key = (pause_key if type(pause_key) is int and (pause_key == 0 or pause_key in PAUSE_KEYS)
                            else DEFAULT_PAUSE_KEY)
+        if self._input_settings.conflict(self._pause_key):
+            self._pause_key = 0
+        set_shortcuts(self._input_settings, self._pause_key)
         self._launched_inputs: InputSettings | None = None
         self._launched_pause_key: int | None = None
         self._drag_offset: QPoint | None = None
@@ -1068,7 +955,7 @@ class TrainerWindow(QMainWindow):
         trio_w.setFixedHeight(48)
         trio = QHBoxLayout(trio_w)
         trio.setContentsMargins(0, 6, 0, 6)
-        trio.setSpacing(14)
+        trio.setSpacing(10)
 
         def _trio_item(title_txt: str, key_txt: str, tip_txt: str):
             box = QHBoxLayout()
@@ -1083,16 +970,22 @@ class TrainerWindow(QMainWindow):
             col.addWidget(sub)
             sw = PixelSwitch(checked=False, crimson=False)
             sw.setToolTip(tip_txt)
-            box.addLayout(col, 1)
+            box.addStretch(1)
+            box.addLayout(col)
+            box.addSpacing(3)
             box.addWidget(sw)
-            return box, sw, lbl
+            box.addStretch(1)
+            return box, sw, lbl, sub
 
-        b_jump, self.sw_jump, self.lbl_jump = _trio_item(tr("cheat.inf_jump"), "Ins", tr("cheat.default_state_tip", key_text="Ins"))
-        b_rev, self.sw_reveal, self.lbl_reveal = _trio_item(tr("cheat.reveal"), "F3", tr("cheat.default_state_tip", key_text="F3"))
-        b_rf, self.sw_rapid, self.lbl_rapid = _trio_item(tr("cheat.rapid"), "End", tr("cheat.rapid_tip"))
+        b_jump, self.sw_jump, self.lbl_jump, self.lbl_jump_key = _trio_item(tr("cheat.inf_jump"), "", "")
+        b_rev, self.sw_reveal, self.lbl_reveal, self.lbl_reveal_key = _trio_item(tr("cheat.reveal"), "", "")
+        b_rf, self.sw_rapid, self.lbl_rapid, self.lbl_rapid_key = _trio_item(tr("cheat.rapid"), "", "")
         trio.addLayout(b_jump, 1)
-        trio.addLayout(b_rev, 1)
-        trio.addLayout(b_rf, 1)
+        for group in (b_rev, b_rf):
+            divider = QFrame(objectName="verticalDivider")
+            divider.setFixedSize(1, 28)
+            trio.addWidget(divider)
+            trio.addLayout(group, 1)
         bl.addWidget(trio_w)
         bl.addWidget(_make_divider())
 
@@ -1438,7 +1331,7 @@ class TrainerWindow(QMainWindow):
         t_lbl = QLabel(tr("cheat.god"))
         t_lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
         self.lbl_god = t_lbl
-        sub = QLabel("F1")
+        self.lbl_god_key = sub = QLabel()
         sub.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
         col.addWidget(t_lbl)
         col.addWidget(sub)
@@ -1480,12 +1373,12 @@ class TrainerWindow(QMainWindow):
         col.setSpacing(1)
         t_lbl = QLabel("HUD")
         t_lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
-        sub = QLabel("F9 · F12")
+        self.lbl_hud_key = sub = QLabel()
         sub.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
         col.addWidget(t_lbl)
         col.addWidget(sub)
 
-        chk_timer = QCheckBox(tr("cheat.timer_f12"))
+        chk_timer = QCheckBox(tr("cheat.timer_label"))
         chk_timer.setToolTip(tr("cheat.timer_tip"))
         chk_timer.setChecked(False)
 
@@ -1516,7 +1409,7 @@ class TrainerWindow(QMainWindow):
         t_lbl = QLabel(tr("cheat.tp"))
         t_lbl.setStyleSheet("font-weight:500; font-size:13px; color:#23201e;")
         self.lbl_tp = t_lbl
-        key = QLabel("Shift+F3")
+        key = QLabel()
         key.setStyleSheet("font-family:Consolas,monospace; font-size:10.5px; color:#9c9389;")
         key.setToolTip(tr("cheat.tp_tip"))
         self.key_tp = key
@@ -1648,15 +1541,12 @@ class TrainerWindow(QMainWindow):
                 b.setToolTip(tr("cheat.tp_mode_tip"))
 
         self.lbl_jump.setText(tr("cheat.inf_jump"))
-        self.sw_jump.setToolTip(tr("cheat.default_state_tip", key_text="Ins"))
         self.lbl_rapid.setText(tr("cheat.rapid"))
         self.lbl_rf_rate.setText(tr("cheat.interval"))
         self.spn_rf.setSuffix(tr("cheat.frames"))
         self.spn_rf.setToolTip(tr("cheat.rapid_int_tip"))
-        self.sw_rapid.setToolTip(tr("cheat.rapid_tip"))
         self.lbl_reveal.setText(tr("cheat.reveal"))
-        self.sw_reveal.setToolTip(tr("cheat.default_state_tip", key_text="F3"))
-        self.chk_timer.setText(tr("cheat.timer_f12"))
+        self.chk_timer.setText(tr("cheat.timer_label"))
         self.chk_timer.setToolTip(tr("cheat.timer_tip"))
         self.btn_splits.setText(tr("cheat.splits_btn"))
         self.btn_splits.setToolTip(tr("cheat.splits_tip"))
@@ -1794,9 +1684,23 @@ class TrainerWindow(QMainWindow):
             if self._pause_key else ""
         )
         self.lbl_core_keys.setText(tr("live.core_keys_fmt", pause_txt=pause_txt))
+        def shortcut(name):
+            return key_name(self._input_settings.hotkey(name))
+
+        self.lbl_god_key.setText(shortcut("god"))
+        self.key_tp.setText(shortcut("teleport"))
+        self.lbl_hud_key.setText(shortcut("hud"))
+        for name, label, toggle in (("jump", self.lbl_jump_key, self.sw_jump),
+                                    ("reveal", self.lbl_reveal_key, self.sw_reveal)):
+            label.setText(shortcut(name))
+            toggle.setToolTip(tr("cheat.default_state_tip", key_text=shortcut(name)))
+        toggle = shortcut("rapid")
+        hold = INPUT_KEYS.get(self._input_settings.shoot_key, tr("input.shoot"))
+        self.lbl_rapid_key.setText(toggle)
+        self.sw_rapid.setToolTip(tr("cheat.rapid_tip", toggle=toggle, hold=hold))
 
     def _open_help(self):
-        HelpDialog(self, pause_key=self._pause_key).exec()
+        HelpDialog(self, pause_key=self._pause_key, inputs=self._input_settings).exec()
 
     def _open_inputs(self):
         dialog = InputDialog(self._input_settings, self, pause_key=self._pause_key)
@@ -1805,7 +1709,8 @@ class TrainerWindow(QMainWindow):
             if _save_user_config({"input_settings": asdict(dialog.settings), "pause_key": dialog.pause_key}):
                 self._input_settings = dialog.settings
                 self._pause_key = dialog.pause_key
-                self._refresh_core_key_hint()
+                set_shortcuts(self._input_settings, self._pause_key)
+                self.retranslate_ui()
                 if changed and self._active_live_pid() and is_game_running(self._launched_pid):
                     self.lbl_status.setText(tr("status.keys_saved"))
             else:

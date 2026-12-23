@@ -402,7 +402,7 @@ class SnippetBehavior(unittest.TestCase):
         m.values.update(gravity=-0.4, gravity_direction=270)
         m.pressed = {m.values["vk_shift"]}
         m.run(cheats.init_state(cfg) + cheats.player_step(cfg))
-        self.assertEqual(m.values["vspeed"], 8.5)
+        self.assertEqual(m.values["vspeed"], 7)
         m.values["vspeed"] = 0
         m.run(cheats.player_step(cfg, native_jump=True))
         self.assertEqual(m.values["vspeed"], 0)
@@ -495,15 +495,15 @@ class SnippetBehavior(unittest.TestCase):
         self.assertEqual(machine.values["vspeed"], 0)
         machine.pressed = {16}
         machine.run(cheats.player_step(CheatConfig()))
-        self.assertEqual(machine.values["vspeed"], -8.5)
+        self.assertEqual(machine.values["vspeed"], -7)
         machine.values.update({"global.button3": 88, "global.grav": -1, "vspeed": 0})
         machine.pressed = {88}
         machine.run(cheats.player_step(CheatConfig()))
-        self.assertEqual(machine.values["vspeed"], 8.5)
+        self.assertEqual(machine.values["vspeed"], 7)
         machine.values.pop("global.grav")
         machine.values.update({"global.reverse": 1, "vspeed": 0})  # Migican's gravity convention
         machine.run(cheats.player_step(CheatConfig()))
-        self.assertEqual(machine.values["vspeed"], 8.5)
+        self.assertEqual(machine.values["vspeed"], 7)
 
     def test_practice_input_nudge_and_jump_cancel(self):
         class ControlledPlayer(Machine):
@@ -1029,7 +1029,7 @@ class SnippetBehavior(unittest.TestCase):
         # Infinite jump works on Shift (not overwritten by unset global.jumpbutton=0!)
         machine.pressed = {16}
         machine.run(cheats.player_step(cfg, "playerShoot();"))
-        self.assertEqual(machine.values["vspeed"], -8.5)
+        self.assertEqual(machine.values["vspeed"], -7)
         # Rapid fire works on Z (not overwritten by unset global.shootbutton=0!)
         machine.pressed = set()
         machine.held = {90}

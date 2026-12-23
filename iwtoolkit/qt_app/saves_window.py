@@ -183,7 +183,7 @@ class SaveSlotCard(QFrame):
         self._badge = QLabel(f"#{slot:02d}")
         self._badge.setFixedWidth(34)
         self._badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._quick_tag = QLabel("F7/F8")
+        self._quick_tag = QLabel(tr("saves.quick_label"))
         self._quick_tag.setStyleSheet(
             "background:#c53549; color:#ffffff; border:1px solid #b02b3d; border-radius:4px; "
             "font-family:Consolas,monospace; font-size:10px; font-weight:bold; padding:1px 5px;"
@@ -453,7 +453,7 @@ class SavesWindow(QMainWindow):
         self.lbl_count = QLabel("0 / 50", objectName="engineBadge")
         bl.addWidget(self.lbl_count)
 
-        self.btn_quick_slot = QPushButton("F7/F8: #01")
+        self.btn_quick_slot = QPushButton(tr("saves.quick_label") + ": #01")
         self.btn_quick_slot.setFixedHeight(26)
         self.btn_quick_slot.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn_quick_slot.setToolTip(tr("saves.quick_tip"))
@@ -540,7 +540,7 @@ class SavesWindow(QMainWindow):
     def set_active_slot(self, slot: int):
         slot = max(1, min(50, int(slot)))
         self._active_slot = slot
-        self.btn_quick_slot.setText(f"F7/F8: #{slot:02d}")
+        self.btn_quick_slot.setText(tr("saves.quick_label") + f": #{slot:02d}")
         for card_slot, card in self._cards.items():
             card.set_quick_slot(card_slot == slot)
 
@@ -566,6 +566,7 @@ class SavesWindow(QMainWindow):
     def retranslate_ui(self):
         self.setWindowTitle(tr("saves.win_title"))
         self.btn_quick_slot.setToolTip(tr("saves.quick_tip"))
+        self.set_active_slot(self._active_slot)
         self.btn_only.setText(tr("saves.only_used"))
         self.btn_boss.setText(tr("saves.boss_btn"))
         self.btn_boss.setToolTip(tr("saves.boss_tip"))
@@ -589,7 +590,7 @@ class SavesWindow(QMainWindow):
         self._sl_dir = sl_dir
         if active_slot is not None:
             self._active_slot = max(1, min(50, int(active_slot)))
-        self.btn_quick_slot.setText(f"F7/F8: #{self._active_slot:02d}")
+        self.btn_quick_slot.setText(tr("saves.quick_label") + f": #{self._active_slot:02d}")
         self._room_names = {
             r["index"]: r["name"] for r in (self._meta.get("rooms", []) if self._meta else [])
         }

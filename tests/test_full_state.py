@@ -5,12 +5,38 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from iwtoolkit.cheats import CheatConfig, main_step
+from iwtoolkit.cheats import CheatConfig, InputSettings, main_step
 from iwtoolkit.gm8 import opengmk
 from iwtoolkit.models import FormatError, ROOT
 
 
 class FullStateTests(unittest.TestCase):
+    def test_snapshot_shortcuts_pass_only_changed_bindings_and_shared_shift_keys(self):
+        with TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            game = root / "game.exe"
+            game.write_bytes(b"source")
+            inputs = InputSettings(overrides=(
+                ("save", ord("K")), ("load", 0), ("reroll", 256 | ord("U")),
+                ("teleport", 256 | ord("K")), ("shield", 256 | ord("D")),
+            ))
+            with patch.object(opengmk, "runner_path", return_value=game):
+                args = opengmk.launch_args(game, root / "copy.exe", root, inputs=inputs, pause_key=0)
+            self.assertEqual(args[6:], [
+                "--practice-pause-key", "0", "--practice-save-key", "75", "--practice-load-key", "0",
+                "--practice-reroll-key", "341", "--practice-shift-keys", "75",
+            ])
+
+    def test_native_shift_pair_and_inactive_slot_menu_need_no_extra_gate(self):
+        with TemporaryDirectory(dir=ROOT) as directory:
+            root = Path(directory)
+            game = root / "game.exe"
+            game.write_bytes(b"source")
+            inputs = InputSettings(overrides=(("slot_menu", 256 | 118), ("load", 75), ("reroll", 256 | 75)))
+            with patch.object(opengmk, "runner_path", return_value=game):
+                args = opengmk.launch_args(game, root / "copy.exe", root, inputs=inputs)
+            self.assertEqual(args[8:], ["--practice-load-key", "75", "--practice-reroll-key", "331"])
+
     def test_pause_key_config_defaults_and_validates(self):
         self.assertEqual(CheatConfig().pause_key, ord("P"))
         for key in (-1, 256, True, "P", None):

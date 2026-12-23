@@ -6,7 +6,8 @@ from pathlib import Path
 import re
 import sys
 
-from ..cheats import DEFAULT_PAUSE_KEY
+from ..cheats import DEFAULT_PAUSE_KEY, InputSettings
+from ..hotkeys import DEFAULT_KEYS, SHIFT, SNAPSHOT_KEYS, shift_keys
 from ..models import FormatError
 
 
@@ -77,7 +78,7 @@ def game_directory_name(source: Path) -> str:
 
 
 def launch_args(source: Path, executable: Path, slots: Path, start_slot: int | None = None,
-                *, pause_key: int = DEFAULT_PAUSE_KEY) -> list[str]:
+                *, pause_key: int = DEFAULT_PAUSE_KEY, inputs: InputSettings = InputSettings()) -> list[str]:
     runner = runner_path()
     if not runner.is_file():
         raise FormatError("缺少完整回档运行器")
@@ -85,6 +86,16 @@ def launch_args(source: Path, executable: Path, slots: Path, start_slot: int | N
         identity = file_digest(game, "sha256").hexdigest()
     args = [str(runner), str(executable), "--practice-dir", str(slots), "--practice-game", identity,
             "--practice-pause-key", str(pause_key)]
+    snapshots = {name: inputs.hotkey(name) for name in SNAPSHOT_KEYS}
+    for name, key in snapshots.items():
+        if key != DEFAULT_KEYS[name]:
+            args.extend((f"--practice-{name}-key", str(key)))
+    # Tell the runner when a GML Shift shortcut owns the same base key.
+    # Whole-game snapshots do not use the GML slot menu.
+    shared = shift_keys(inputs).intersection((*snapshots.values(), pause_key))
+    native = {key & 255 for key in (*snapshots.values(), inputs.hotkey("slot_menu")) if key & SHIFT}
+    if shifted := sorted(shared - native):
+        args.extend(("--practice-shift-keys", ",".join(map(str, shifted))))
     if start_slot is not None:
         if type(start_slot) is not int or not 1 <= start_slot <= 50:
             raise FormatError("槽位须为 1–50")

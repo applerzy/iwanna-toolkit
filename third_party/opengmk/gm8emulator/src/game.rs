@@ -247,8 +247,7 @@ pub struct Game {
 
     pub play_type: PlayType,
     pub no_dialogs: bool,
-    practice_pause_key: u8,
-    practice_pause_toggle: bool,
+    practice_hotkeys: Option<practice::Hotkeys>,
     practice_fit_window: bool,
     default_window_fit: bool,
     pub stored_events: VecDeque<replay::Event>,
@@ -329,6 +328,84 @@ pub struct RoomState {
     pub backgrounds: Vec<background::Background>,
     pub caption: gml::String,
     pub persistent: bool,
+}
+
+impl RoomState {
+    fn from_room(id: ID, room: &Room) -> Self {
+        let mut tile_list = TileList::new();
+        for tile in &room.tiles {
+            tile_list.insert(tile.clone());
+        }
+        Self {
+            instance_list: InstanceList::new(),
+            tile_list,
+            id,
+            width: room.width as _,
+            height: room.height as _,
+            speed: room.speed,
+            colour: room.bg_colour,
+            show_colour: room.clear_screen,
+            views_enabled: room.views_enabled,
+            views: room.views.clone(),
+            backgrounds: room.backgrounds.clone(),
+            caption: room.caption.clone(),
+            persistent: room.persistent,
+        }
+    }
+
+    /// Returns true when Room Start should run without recreating the room.
+    fn enter(&mut self, stored: &mut Vec<Self>, id: ID, room: &Room, game_start: bool) -> bool {
+        // Old snapshots may contain a stale copy of the active room or a nonpersistent room.
+        stored.retain(|saved| saved.id != self.id && saved.persistent);
+        let keep = self.persistent && !game_start;
+        if keep && self.id == id {
+            // GM8 keeps the active state for both room_goto(room) and room_restart().
+            return true;
+        }
+        let saved = stored.iter().position(|state| state.id == id);
+        let next = match saved {
+            Some(index) => stored.swap_remove(index),
+            None => Self::from_room(id, room),
+        };
+        let old = std::mem::replace(self, next);
+        if keep {
+            stored.push(old);
+        }
+        saved.is_some()
+    }
+}
+
+#[test]
+fn persistent_room_reentry_and_restart_follow_the_outgoing_state() {
+    let mut room = Room {
+        name: "room".into(), caption: "".into(), width: 640, height: 480, speed: 30,
+        persistent: true, bg_colour: 0u32.into(), clear_screen: true,
+        creation_code: Ok(Default::default()), backgrounds: vec![], views_enabled: false,
+        views: vec![], instances: vec![], tiles: vec![],
+    };
+    let mut current = RoomState::from_room(1, &room);
+    let mut stored = vec![current.clone()];
+    for n in 1..=4 {
+        current.speed += 1;
+        assert!(current.enter(&mut stored, 1, &room, false));
+        assert_eq!(current.speed, 30 + n);
+        assert!(stored.is_empty());
+    }
+    room.persistent = false;
+    assert!(!current.enter(&mut stored, 2, &room, false));
+    assert_eq!(stored.len(), 1);
+    room.persistent = true;
+    assert!(current.enter(&mut stored, 1, &room, false));
+    assert_eq!(current.speed, 34);
+    assert!(stored.is_empty());
+
+    current.persistent = false;
+    assert!(!current.enter(&mut stored, 1, &room, false));
+    assert_eq!(current.speed, 30);
+    current.speed = 40;
+    assert!(!current.enter(&mut stored, 1, &room, true));
+    assert_eq!(current.speed, 30);
+    assert!(stored.is_empty());
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -1428,8 +1505,7 @@ impl Game {
             scaling,
             play_type,
             no_dialogs,
-            practice_pause_key: 0,
-            practice_pause_toggle: false,
+            practice_hotkeys: None,
             practice_fit_window: false,
             default_window_fit: play_type == PlayType::Normal,
             stored_events: VecDeque::new(),
@@ -1799,33 +1875,9 @@ impl Game {
     }
 
     pub fn load_room(&mut self, room_id: i32) -> Result<(), Box<dyn std::error::Error>> {
-        let (room, room_state, is_stored) = if let Some(room) = self.assets.rooms.get_asset(room_id) {
-            if let Some(p) = self.stored_rooms.iter().position(|x| x.id == room_id) {
-                (room.clone(), self.stored_rooms.remove(p), true)
-            } else {
-                (
-                    room.clone(),
-                    RoomState {
-                        instance_list: InstanceList::new(),
-                        tile_list: TileList::new(),
-                        id: room_id,
-                        width: room.width as _,
-                        height: room.height as _,
-                        speed: room.speed,
-                        colour: room.bg_colour,
-                        show_colour: room.clear_screen,
-                        views_enabled: room.views_enabled,
-                        views: room.views.clone(),
-                        backgrounds: room.backgrounds.clone(),
-                        caption: room.caption.clone(),
-                        persistent: room.persistent,
-                    },
-                    false,
-                )
-            }
-        } else {
-            return Err(gml::Error::NonexistentAsset(asset::Type::Room, room_id).into());
-        };
+        let room = self.assets.rooms.get_asset(room_id)
+            .ok_or(gml::Error::NonexistentAsset(asset::Type::Room, room_id))?
+            .clone();
 
         // Update this early so the other events run
         self.scene_change = None;
@@ -1862,8 +1914,12 @@ impl Game {
         // Backup persistent instances
         let persistent_instances = self.room.instance_list.remove_as_vec(|instance| instance.persistent.get());
 
+        // Room End can change room_persistent. Apply it before looking up the destination.
+        let is_stored = self.room.enter(&mut self.stored_rooms, room_id, &room, self.game_start);
+
         // Update renderer
         let (view_width, view_height) = {
+            let room_state = &self.room;
             if !room_state.views_enabled {
                 (room_state.width, room_state.height)
             } else {
@@ -1892,12 +1948,6 @@ impl Game {
 
         self.resize_window(view_width as u32, view_height as u32);
 
-        // Update some stored vars
-        let mut room_state = room_state;
-        std::mem::swap(&mut self.room, &mut room_state);
-        if self.room.persistent && !self.game_start {
-            self.stored_rooms.push(room_state);
-        }
         if self.externals.gm82.room_changed() {
             self.input.keyboard_clear_all();
             self.input.mouse_clear_all();
@@ -1905,11 +1955,6 @@ impl Game {
         self.input.step();
         self.particles.effect_clear();
         self.cursor_sprite_frame = 0;
-
-        // Load all tiles in new room
-        for tile in room.tiles.iter() {
-            self.room.tile_list.insert(tile.clone());
-        }
 
         // Load all instances in new room, unless they already exist due to persistence
         let mut new_handles: Vec<(usize, &asset::room::Instance)> =
@@ -2331,22 +2376,21 @@ impl Game {
                     match event {
                         Event::KeyboardDown(key) => {
                             let key = input::ramen2vk(key);
-                            if practice::matches_pause_key(self.practice_pause_key, key) {
-                                self.practice_pause_toggle = !self.practice_pause_toggle;
-                            } else {
+                            if !self.practice_hotkeys.as_mut().is_some_and(|keys| keys.press(key, &self.input)) {
                                 self.input.button_press(key, true);
                             }
                         },
                         Event::KeyboardUp(key) => {
-                            let key = input::ramen2vk(key);
-                            if !practice::matches_pause_key(self.practice_pause_key, key) {
-                                self.input.button_release(key, true);
-                            }
+                            self.input.button_release(input::ramen2vk(key), true);
                         },
                         Event::MouseMove((x, y)) => {
                             if let (Ok(x), Ok(y)) = (i32::try_from(x), i32::try_from(y)) {
                                 self.input.mouse_move_to((x, y));
                             }
+                        },
+                        Event::Focus(false) => {
+                            self.input.keyboard_clear_all();
+                            self.input.mouse_clear_all();
                         },
                         Event::MouseDown(button) => self.input.mouse_press(input::ramen2mb(button), true),
                         Event::MouseUp(button) => self.input.mouse_release(input::ramen2mb(button), true),
@@ -2488,10 +2532,8 @@ impl Game {
     }
 
     // Plays the game normally
-    pub fn run(&mut self, mut practice: Option<practice::Practice>) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some(session) = practice.as_ref() {
-            self.practice_pause_key = session.pause_key;
-        }
+    pub fn run(&mut self, mut practice: Option<practice::Practice>, hotkeys: practice::Hotkeys) -> Result<(), Box<dyn std::error::Error>> {
+        self.practice_hotkeys = practice.as_ref().map(|_| hotkeys);
         let restored = match practice.as_mut() {
             Some(session) => session.start(self)?,
             None => false,

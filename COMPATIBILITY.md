@@ -4,7 +4,7 @@
   <strong>English</strong> · <a href="#中文说明">简体中文</a>
 </p>
 
-`i wanna toolkit` handles GameMaker engines generically without per-game configurations. The numbers below come from automated test runs across three local fangame collections (1,086 tested targets in total).
+`i wanna toolkit` handles GameMaker engines generically without per-game configurations. The numbers below come from automated test runs across three local fangame collections (1,086 historical target records, including 74 static-only checks).
 
 ## Engine Support
 
@@ -16,7 +16,7 @@
 | **GMS 2.3+ (`ACRV` / `SEQN`)** | Yes | No | No | Room viewing and asset export work; patching is not supported yet. |
 | **GMS YYC** | Yes | No | No | Compiled natively without VM bytecode; room viewing and export only. |
 | **GMS 1.2 / 1.3 (BC13)** | Limited | No | No | Not supported. |
-| **Godot / Unity / MMF2 / NW.js / Other** | Detected | No | No | Identified on load with a notice. |
+| **GM7 / Godot / Unity / MMF2 / NW.js / Other** | Detected | No | No | Identified on load with a notice. |
 
 ## Batch Test Results
 
@@ -51,7 +51,7 @@ Percentages below use the number of targets that reached each stage as the denom
 
 ## 中文说明
 
-`i wanna toolkit` 按引擎通用处理，不做单款适配。上面的数据来自三个本地 I Wanna 游戏库的批量自动化实测（库内去重后共约 1,267 个目标，实际运行测试 1,086 个）。
+`i wanna toolkit` 按引擎通用处理，不做单款适配。上面的数据来自三个本地 I Wanna 游戏库的批量自动化实测（库内去重后共约 1,267 个目标，累计 1,086 条历史目标记录，其中 74 条仅做静态检查，1,008 条有启动记录，978 条完成测试流程。各批次使用了不同版本）。
 
 - **GM8.0 / 8.1 / 8.2 与 GMS 1.4 / 2.0**：可打补丁的作品中，三库测试流程完成率在 94.7%–100%，全局暂停（`P`）通过率 93.8%–96.3%，`F7`/`F8` 存读档 83.0%–90.3%，关游戏重开冷启动读档 76.9%–87.5%。分母包含因自定义菜单、合集启动器或自动脚本无法判定而未计通过的作品。
 - **GM8.2 / Renex**：26 款走 OpenGMK 的作品全部跑完，25 款可玩作品里有 22 款（88.0%）通过冷启动读档；用到 `ExtremePhysics.dll` 或自定义 D3D9 着色器的作品会自动切回原版运行器，保留练习辅助。

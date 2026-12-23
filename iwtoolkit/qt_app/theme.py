@@ -105,11 +105,14 @@ QPushButton#winCloseBtn:hover {
     color: #ffffff;
 }
 
-QFrame#hairline {
+QFrame#hairline, QFrame#verticalDivider {
     background-color: #e6dfd4;
+    border: none;
+}
+
+QFrame#hairline {
     max-height: 1px;
     min-height: 1px;
-    border: none;
 }
 
 QFrame#liveBar {

@@ -49,14 +49,16 @@ See [COMPATIBILITY.md](COMPATIBILITY.md) for batch test numbers and known limita
 
 ## Hotkeys
 
+The table shows the defaults. In Settings, open Tool shortcuts and click a binding. Press a key with or without Shift. Backspace clears a binding and Esc cancels the edit. Save and launch the patched game again to apply.
+
 | Hotkey | Action |
 | --- | --- |
 | `P` | Pause / Resume |
 | `F7` | Save full state & screenshot |
 | `F8` / `Shift + F8` | Load slot (same RNG / re-roll RNG) |
-| `F1` / `Shift + F1` | Toggle god mode (enter HP for shield mode) |
+| `F1` / `Shift + F1` | Toggle God Mode / Cycle shield HP (3, 5, 10, 20, unlimited) |
 | `F10` / `Shift + F10` | Reset hits & refill shield / Toggle hit counter |
-| `Insert` / `End` | Toggle infinite jump / rapid fire |
+| `Insert` / `End` | Infinite jump (prefers the native second jump) / auto-fire (customizable hold and toggle keys) |
 | `Shift + F3` / `F3` | Toggle mouse teleport / reveal hidden traps |
 | `F5` / `F6` | Slow down / Speed up (hold `Shift` for 1x) |
 | `[` / `]` | Seek timeline -5s / +5s |

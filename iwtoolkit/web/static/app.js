@@ -175,7 +175,7 @@ function engineLabel(game) {
     const generation = game.version?.startsWith("1.") ? "1.4 " : "";
     return "GMS " + generation + "VM";
   }
-  return { gm80: "GM8.0", gm81: "GM8.1", mmf2: "Clickteam MMF2", unknown: "未知引擎" }[game.engine];
+  return { gm7: "Game Maker 7.0", gm80: "GM8.0", gm81: "GM8.1", mmf2: "Clickteam MMF2", unknown: "未知引擎" }[game.engine];
 }
 
 async function loadGame(path) {
@@ -295,8 +295,8 @@ function configureCheats(game) {
 }
 
 function renderHotkeys(configured) {
-  const middle = { middle: "中键 / Ctrl + 左键", ctrl_left: "Ctrl + 左键", right: "右键" }[$("teleport").value];
-  const rows = [["F1", "切换无敌"], [middle, "鼠标位置瞬移"], ["F2", "切换无限跳"],
+  const middle = { middle: "中键", ctrl_left: "Ctrl + 左键", right: "右键" }[$("teleport").value];
+  const rows = [["F1", "切换无敌"], [middle, "鼠标位置瞬移"], ["Insert", "切换无限跳"], ["End", "切换长按射击键连射"],
     ["F5 / F6", "减速 / 加速"], ["Page Up / Page Down", "上一房间 / 下一房间"]];
   if (!state.game || gm8()) rows.push(["F3", "切换隐藏机关透视"], ["F7 / F8", "保存 / 恢复临时位置"], ["F9", "切换 HUD"]);
   const items = (configured || rows.map(([key, description]) => ({ key, description }))).map((row) => {

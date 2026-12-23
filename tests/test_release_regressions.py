@@ -678,7 +678,7 @@ class ReleaseRegressions(unittest.TestCase):
         self.assertTrue(machine.run(cheats.death_guard(cfg)))
         machine.run(cheats.overlay(cfg, gms=True, alignment_getters=False))
         self.assertEqual(machine.values["global.__iw_hits"], 1)
-        self.assertEqual(machine.values["vspeed"], -8.5)
+        self.assertEqual(machine.values["vspeed"], -7)
 
     def test_gravity_direction_and_capture_use_numeric_operands(self):
         class TypedVM(Machine):
@@ -700,7 +700,7 @@ class ReleaseRegressions(unittest.TestCase):
                 machine.values.update(gravity=0.4, gravity_direction=angle)
                 machine.pressed = {16}
                 machine.run(step)
-                self.assertEqual(machine.values["vspeed"], -8.5 * direction)
+                self.assertEqual(machine.values["vspeed"], -7 * direction)
                 machine.values.update(gravity=0, **{"global.reverse": reverse})
                 machine.pressed = {118}
                 machine.run(slots)
@@ -770,7 +770,7 @@ class ReleaseRegressions(unittest.TestCase):
         machine.values.update(vs=0, onPlatform=1)
         machine.pressed = {16}
         machine.run(cheats.player_step(cfg, vertical_speed=velocity, phase="step", jc_actions=actions))
-        self.assertEqual(machine.values["vs"], -8.5)
+        self.assertEqual(machine.values["vs"], -7)
         machine.pressed = {cfg.inputs.jump_cancel_key}
         machine.run(cheats.player_step(cfg, vertical_speed=velocity, phase="step", jc_actions=actions))
         self.assertEqual(machine.values["vs"], -4)

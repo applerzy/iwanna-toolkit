@@ -9,6 +9,9 @@ from .heuristics import (
     SHOOT_KEYS, SHOOT_PRESS, action_script_call, inherited_events, input_button, native_runner_dlls, reliable_player_steps,
     shoot_code, shoot_key,
 )
+from .hotkeys import (
+    DEFAULT_KEYS, KEY_NAMES, SHIFT, SNAPSHOT_KEYS, key_name, pressed, reserved_bindings, shift_held, valid_key,
+)
 from .models import FormatError
 
 
@@ -19,7 +22,7 @@ INPUT_KEYS = {code: chr(code) for code in (*range(48, 58), *range(65, 91))} | {
     13: "Enter", 16: "Shift", 17: "Ctrl", 32: "Space", 37: "←", 38: "↑", 39: "→", 40: "↓",
 }
 
-PAUSE_KEYS = {key: label for key, label in INPUT_KEYS.items() if key not in (16, 17)}
+PAUSE_KEYS = KEY_NAMES
 
 
 @dataclass(frozen=True)
@@ -32,6 +35,39 @@ class InputSettings:
     jump_cancel_key: int = 86
     bunny_hop: bool = False
     bunny_hop_key: int = 66
+    shoot_key: int = 0  # 0 follows the game's shoot binding.
+    rapid_toggle_key: int = DEFAULT_KEYS["rapid"]
+    overrides: tuple[tuple[str, int], ...] = ()
+
+    def hotkey(self, name):
+        if name == "rapid":
+            return self.rapid_toggle_key
+        return dict(self.overrides).get(name, DEFAULT_KEYS[name])
+
+    def conflict(self, pause_key=0):
+        occupied = {}
+        for name, code in [("pause", pause_key), *((name, self.hotkey(name)) for name in DEFAULT_KEYS)]:
+            if not code:
+                continue
+            if code in occupied:
+                return code, occupied[code], name
+            if pause_key and name != "pause" and code & 255 == pause_key:
+                return code, "pause", name
+            occupied[code] = name
+        game_keys = [(key, "alias") for pair in self.aliases for key in pair]
+        if self.nudge:
+            game_keys.extend(((self.nudge_left, "nudge_left"), (self.nudge_right, "nudge_right")))
+        if self.jump_cancel:
+            game_keys.append((self.jump_cancel_key, "jc"))
+        if self.bunny_hop:
+            game_keys.append((self.bunny_hop_key, "bh"))
+        if self.shoot_key:
+            game_keys.append((self.shoot_key, "shoot"))
+        for code, name in occupied.items():
+            for key, action in game_keys:
+                if code & 255 == key:
+                    return code, name, action
+        return None
 
     def __post_init__(self):
         if any(type(enabled) is not bool for enabled in (self.nudge, self.jump_cancel, self.bunny_hop)):
@@ -46,6 +82,19 @@ class InputSettings:
         keys = (*practice, *(key for pair in aliases for key in pair))
         if any(type(key) is not int or key not in INPUT_KEYS for key in keys):
             raise ValueError("请选择支持的键位")
+        if type(self.shoot_key) is not int or (self.shoot_key and self.shoot_key not in INPUT_KEYS):
+            raise ValueError("请选择支持的连射键位")
+        try:
+            overrides = dict(self.overrides)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("无效的工具快捷键") from exc
+        if (not valid_key(self.rapid_toggle_key) or len(overrides) != len(self.overrides)
+                or any(name not in DEFAULT_KEYS or name == "rapid" or not valid_key(code)
+                       for name, code in overrides.items())):
+            raise ValueError("无效的工具快捷键")
+        object.__setattr__(self, "overrides", tuple(
+            (name, overrides[name]) for name, default in DEFAULT_KEYS.items()
+            if name in overrides and overrides[name] != default))
         aliases = tuple((source, target) for source, target in aliases if source != target)
         used = [source for source, _ in aliases]
         if self.nudge:
@@ -58,10 +107,20 @@ class InputSettings:
             used.append(self.bunny_hop_key)
         if len(set(used)) != len(used) or any(target in used for _, target in aliases):
             raise ValueError("新键、微移键、JC 键和 BH 键不能冲突，也不能把映射串起来")
+        if self.shoot_key in used[len(aliases):]:
+            raise ValueError("射击触发键与练习键不能冲突")
         if ((self.nudge and 17 in practice[:2]) or (self.jump_cancel and self.jump_cancel_key == 17)
                 or (self.bunny_hop and self.bunny_hop_key == 17)):
             raise ValueError("Ctrl 用于工具组合键，请为微移、JC 跳或 BH 另选按键")
         object.__setattr__(self, "aliases", aliases)
+        if conflict := self.conflict():
+            raise ShortcutConflict(*conflict)
+
+
+class ShortcutConflict(ValueError):
+    def __init__(self, key, first, second):
+        self.key, self.first, self.second = key, first, second
+        super().__init__(f"{key_name(key)} 键位冲突（{first} / {second}）")
 
 
 @dataclass(frozen=True)
@@ -98,11 +157,16 @@ class CheatConfig:
             raise ValueError("无效的鼠标瞬移键位")
         if type(self.pause_key) is not int or not 0 <= self.pause_key <= 255:
             raise ValueError("无效的暂停键位")
+        if conflict := self.inputs.conflict(self.pause_key):
+            raise ShortcutConflict(*conflict)
 
 
 def minimal_config(config):
+    inputs = InputSettings(rapid_toggle_key=0, overrides=tuple(
+        (name, config.inputs.hotkey(name) if name in SNAPSHOT_KEYS else 0)
+        for name in DEFAULT_KEYS if name != "rapid"))
     return CheatConfig(god=False, full_state=config.full_state, start_slot=config.start_slot,
-                       pause_key=config.pause_key, safe_minimal=True)
+                       inputs=inputs, pause_key=config.pause_key, safe_minimal=True)
 
 
 def override_asset(assets, selection, label):
@@ -139,15 +203,6 @@ def override_matches(project, matches, config):
 
 def teleport_mode_index(config):
     return {"middle": 0, "ctrl_left": 1, "right": 2}[config.tp]
-
-
-def teleport_condition(config):
-    if config.tp == "right":
-        return "mouse_check_button(mb_right)"
-    middle = "mouse_check_button(mb_middle)"
-    ctrl_left = "(keyboard_check(vk_control) && mouse_check_button(mb_left))"
-    return ctrl_left if config.tp == "ctrl_left" else f"({middle} || {ctrl_left})"
-
 
 
 def init_globals(values, sentinel=None):
@@ -792,7 +847,8 @@ if (!global.__iw_start_done && global.__iw_boot_t >= 3) {{
     players = _normalize_players(player_index)
     sr = int(config.start_room)
     audio = startup.prepare(sr, create_function, busy="iw_boot_audio_busy")
-    request = f"((!global.__iw_start_done && global.__iw_boot_t >= 3) || keyboard_check_pressed(vk_home)) && room_exists({sr})"
+    request = (f"((!global.__iw_start_done && global.__iw_boot_t >= 3) || {pressed(config.inputs, 'home')})"
+               f" && room_exists({sr})")
     ready = ""
     if audio:
         ready = f"""
@@ -904,13 +960,19 @@ if (iw_cs < 10) {dest} += "0";
 
 
 def hotkeys(gms2=False, *, slot_menu=True, player_index=None, game_overs=(), world_index=None,
-            gm8=True, early_vm=False):
+            gm8=True, early_vm=False, inputs=InputSettings()):
     players = _normalize_players(player_index)
-    menu = """
-if (keyboard_check_pressed(vk_f11)) {
+    menu = f"""
+if ({pressed(inputs, "slot_menu")}) {{
     global.__iw_sl_ui = !global.__iw_sl_ui; global.__iw_sl_cache_page = -1;
-}
+}}
 """ if slot_menu else ""
+    toggles = "".join(f"""
+if ({pressed(inputs, name)}) {{
+    global.__iw_{flag} = !global.__iw_{flag}; global.__iw_options_dirty = 1;
+}}
+""" for name, flag in (("god", "god"), ("jump", "jump"), ("rapid", "rapid"), ("reveal", "reveal"),
+                      ("teleport", "tp_on"), ("hud", "hud"), ("hits", "hit_on")))
     go_check = (
         "if (" + " || ".join(f"instance_exists({obj})" for obj in game_overs) + ") iw_refill_hp = 1;\n"
         if game_overs else ""
@@ -923,12 +985,14 @@ with ({p}) {{
     }}
 }}
 """ for p in players)
+        # A portal can recreate a living player far away on Room Start. Only a broken
+        # shield, an actual restart or Game Over should refill it on that frame.
         player_refill = init_globals({"p_x": 0, "p_y": 0, "p_obj": -1}, sentinel="ppos") + init_globals(
             {"mouse_tp_id": -1},
         ) + f"""
 var iw_cur_px, iw_cur_py, iw_cur_pobj;
 iw_cur_p = -1;
-{find_player}if (global.__iw_p_room == room) {{
+{find_player}if (global.__iw_p_room == room && (!global.__iw_rm_started || global.__iw_hp <= 0)) {{
     if (global.__iw_p_alive && iw_cur_p < 0) iw_refill_hp = 1;
     if (global.__iw_p_id >= 0 && iw_cur_p >= 0 && iw_cur_p != global.__iw_p_id && global.__iw_p_obj >= 0) {{
         if (abs(iw_cur_px - global.__iw_p_x) > 64 || abs(iw_cur_py - global.__iw_p_y) > 64) iw_refill_hp = 1;
@@ -975,51 +1039,40 @@ global.__iw_p_id = iw_cur_p;
 if (iw_cur_p >= 0) global.__iw_p_alive = 1; else global.__iw_p_alive = 0;
 global.__iw_rm_started = 0;
 """
-    code = """
+    code = f"""
 var iw_dt, iw_m, iw_s, iw_cs, iw_ts, iw_sf, iw_rst_key, iw_rm_changed, iw_refill_hp, iw_cur_p;
+var iw_reset_timer, iw_slower, iw_normal_speed;
 global.__iw_wm_t += 1;
 global.__iw_kill_pass = 0;
 if (global.__iw_hit_cd > 0) global.__iw_hit_cd -= 1;
 if (global.__iw_sl_msg > 0) global.__iw_sl_msg -= 1;
 if (global.__iw_spd_msg > 0) global.__iw_spd_msg -= 1;
-if (keyboard_check_pressed(vk_f1)) {
+{toggles}
+if ({pressed(inputs, "shield")}) {{
     global.__iw_options_dirty = 1;
-    if (keyboard_check(vk_shift)) {
-        if (global.__iw_hp_max < 3) global.__iw_hp_max = 3;
-        else if (global.__iw_hp_max < 5) global.__iw_hp_max = 5;
-        else if (global.__iw_hp_max < 10) global.__iw_hp_max = 10;
-        else if (global.__iw_hp_max < 20) global.__iw_hp_max = 20;
-        else global.__iw_hp_max = 0;
-        global.__iw_hp = global.__iw_hp_max; global.__iw_hit_cd = 0;
-        if (global.__iw_hp_max > 0) global.__iw_god = 1;
-    } else global.__iw_god = !global.__iw_god;
-}
-if (keyboard_check_pressed(vk_insert)) { global.__iw_jump = !global.__iw_jump; global.__iw_options_dirty = 1; }
-if (keyboard_check_pressed(vk_end)) { global.__iw_rapid = !global.__iw_rapid; global.__iw_options_dirty = 1; }
-if (keyboard_check_pressed(vk_f3)) {
+    if (global.__iw_hp_max < 3) global.__iw_hp_max = 3;
+    else if (global.__iw_hp_max < 5) global.__iw_hp_max = 5;
+    else if (global.__iw_hp_max < 10) global.__iw_hp_max = 10;
+    else if (global.__iw_hp_max < 20) global.__iw_hp_max = 20;
+    else global.__iw_hp_max = 0;
+    global.__iw_hp = global.__iw_hp_max; global.__iw_hit_cd = 0;
+    if (global.__iw_hp_max > 0) global.__iw_god = 1;
+}}
+if ({pressed(inputs, "reset_hits")}) {{
+    global.__iw_hits = 0; global.__iw_hit_cd = 0; global.__iw_hp = global.__iw_hp_max;
+}}
+{menu}
+iw_reset_timer = {pressed(inputs, "reset_timer")};
+if (iw_reset_timer) {{
+    global.__iw_t_total = 0; global.__iw_t_room = 0; global.__iw_t_cnt = 0;
+    global.__iw_t_last_rm = room;
+}}
+if ({pressed(inputs, "timer")}) {{
+    global.__iw_timer = !global.__iw_timer;
     global.__iw_options_dirty = 1;
-    if (keyboard_check(vk_shift)) global.__iw_tp_on = !global.__iw_tp_on;
-    else global.__iw_reveal = !global.__iw_reveal;
-}
-if (keyboard_check_pressed(vk_f9)) { global.__iw_hud = !global.__iw_hud; global.__iw_options_dirty = 1; }
-if (keyboard_check_pressed(vk_f10)) {
-    if (keyboard_check(vk_shift)) { global.__iw_hit_on = !global.__iw_hit_on; global.__iw_options_dirty = 1; }
-    else {
-        global.__iw_hits = 0; global.__iw_hit_cd = 0; global.__iw_hp = global.__iw_hp_max;
-    }
-}
-""" + menu + """
-if (keyboard_check_pressed(vk_f12)) {
-    if (keyboard_check(vk_shift)) {
-        global.__iw_t_total = 0; global.__iw_t_room = 0; global.__iw_t_cnt = 0;
-        global.__iw_t_last_rm = room;
-    } else {
-        global.__iw_timer = !global.__iw_timer;
-        global.__iw_options_dirty = 1;
-        if (global.__iw_t_last_rm != room) global.__iw_t_room = 0;
-        global.__iw_t_last_rm = room;
-    }
-}
+    if (global.__iw_t_last_rm != room) global.__iw_t_room = 0;
+    global.__iw_t_last_rm = room;
+}}
 """ + ("""
 if (global.__iw_speed_idx == 2) global.__iw_base_speed = room_speed;
 if (global.__iw_speed_room != room) {
@@ -1034,20 +1087,22 @@ if (global.__iw_speed_room != room) {
         global.__iw_applied_speed = -1;
     }
 }
-""" if gm8 else gms_speed_sync(gms2)) + shield_refill + """
-if (keyboard_check_pressed(vk_f5) || keyboard_check_pressed(vk_f6)) {
+""" if gm8 else gms_speed_sync(gms2)) + shield_refill + f"""
+iw_slower = {pressed(inputs, "slower")};
+iw_normal_speed = {pressed(inputs, "normal_speed")} || {pressed(inputs, "normal_speed_alt")};
+if (iw_slower || {pressed(inputs, "faster")} || iw_normal_speed) {{
     global.__iw_options_dirty = 1;
     if (global.__iw_speed_idx == 2 && room_speed > 0) global.__iw_base_speed = room_speed;
-    if (keyboard_check(vk_shift)) global.__iw_speed_idx = 2;
-    else if (keyboard_check_pressed(vk_f5)) global.__iw_speed_idx = max(0, global.__iw_speed_idx - 1);
+    if (iw_normal_speed) global.__iw_speed_idx = 2;
+    else if (iw_slower) global.__iw_speed_idx = max(0, global.__iw_speed_idx - 1);
     else global.__iw_speed_idx = min(4, global.__iw_speed_idx + 1);
     global.__iw_speed = power(2, global.__iw_speed_idx - 2);
     room_speed = max(1, round(global.__iw_base_speed * global.__iw_speed));
     global.__iw_applied_speed = room_speed;
     global.__iw_spd_msg = 150;
-}
+}}
 """ + "".join(f"""
-if (keyboard_check_pressed({key})) {{
+if ({pressed(inputs, name)}) {{
     if (room_exists({target}(room))) {{
         {_NATIVE_SAVE_READY}
         global.__iw_warp_room = {target}(room);
@@ -1055,8 +1110,8 @@ if (keyboard_check_pressed({key})) {{
         {warp}();
     }}
 }}
-""" for key, target, warp in (("vk_pageup", "room_previous", "room_goto_previous"),
-                             ("vk_pagedown", "room_next", "room_goto_next"))) + """
+""" for name, target, warp in (("previous_room", "room_previous", "room_goto_previous"),
+                              ("next_room", "room_next", "room_goto_next"))) + """
 if (global.__iw_timer) {
     if (global.__iw_t_last_rm != room) {
         if (global.__iw_t_last_rm >= 0) {
@@ -1071,7 +1126,7 @@ if (global.__iw_timer) {
         }
         global.__iw_t_last_rm = room; global.__iw_t_room = 0;
     }
-    if (!(keyboard_check_pressed(vk_f12) && keyboard_check(vk_shift))) {
+    if (!iw_reset_timer) {
         iw_dt = 1 / max(1, global.__iw_base_speed);
         global.__iw_t_total += iw_dt; global.__iw_t_room += iw_dt;
     }
@@ -1113,7 +1168,7 @@ def progress_code(native, controller, timeline_code, controller_code):
     return code
 
 
-def skip_progress(native, controller):
+def skip_progress(native, controller, *, inputs=InputSettings()):
     controllers = normalize_controllers(controller)
     if not native and not controllers:
         return ""
@@ -1129,14 +1184,15 @@ def skip_progress(native, controller):
     hud = progress_code(native, controllers, "global.__iw_progress = round(timeline_position);",
                         "global.__iw_progress = round({name});")
     return f"""
-var iw_delta, iw_done;
-if (keyboard_check_pressed(219) || keyboard_check_pressed(221) || global.__iw_cmd_tl_delta != 0) {{
+var iw_delta, iw_done, iw_rewind;
+iw_rewind = {pressed(inputs, "rewind")};
+if (iw_rewind || {pressed(inputs, "forward")} || global.__iw_cmd_tl_delta != 0) {{
     if (global.__iw_cmd_tl_delta != 0) {{
         iw_delta = global.__iw_cmd_tl_delta;
         global.__iw_cmd_tl_delta = 0;
     }} else {{
         iw_delta = max(50, round(global.__iw_base_speed * 5));
-        if (keyboard_check_pressed(219)) iw_delta = -iw_delta;
+        if (iw_rewind) iw_delta = -iw_delta;
     }}
     {advance}
 }}
@@ -1521,7 +1577,7 @@ def classic_shot_input(project, player, step, shot):
         for code in codes:
             for gate in pattern.finditer(code):
                 call = SHOOT_CALL.match(code, gate.end())
-                if call and scripts.get((call["target"] or call["name"]).casefold()) is shot:
+                if call and scripts.get((call["target"] or call["name"]).casefold().removeprefix("gml_script_")) is shot:
                     return gate[1], gate[2]
     internal = {shoot_key(gate[2]): gate for gate in SHOOT_PRESS.finditer(shoot_code(shot.code))}
     gate = internal.get("shoot")
@@ -1831,16 +1887,22 @@ def player_step(config, shoot_script="", check_frozen=False, rf_flag=False, nati
         frozen_guard = " && !iw_frozen"
         read_frozen = f"var iw_frozen; iw_frozen = false; if ({frozen_exists}) iw_frozen = frozen;"
     shoot_held, shoot_pressed = shoot_checks or (None, None)
-    shoot_held = shoot_held or "keyboard_check(iw_shoot_key)"
-    shoot_pressed = shoot_pressed or "keyboard_check_pressed(iw_shoot_key)"
+    lookup = ""
+    if config.inputs.shoot_key:
+        key = dict(config.inputs.aliases).get(config.inputs.shoot_key, config.inputs.shoot_key)
+        shoot_held, shoot_pressed = f"keyboard_check({key})", f"keyboard_check_pressed({key})"
+    elif shoot_script and not (shoot_held and shoot_pressed):
+        # Only probe common scalar bindings if a native input check is missing.
+        lookup = "iw_shoot_key = 90;\n" + "\n".join(
+            f'        if (variable_global_exists("{name}")) {{ if (is_real(global.{name})) '
+            f'if (global.{name} > 0) iw_shoot_key = global.{name}; }}'
+            for name in ("button4", "shootButton", "buttonShoot", "shootbutton", "shotbutton")
+        )
+        shoot_held = shoot_held or "keyboard_check(iw_shoot_key)"
+        shoot_pressed = shoot_pressed or "keyboard_check_pressed(iw_shoot_key)"
     rapid_fire = f"""
     if (global.__iw_rapid{frozen_guard}) {{
-        iw_shoot_key = 90;
-        if (variable_global_exists("button4")) {{ if (is_real(global.button4)) if (global.button4 > 0) iw_shoot_key = global.button4; }}
-        if (variable_global_exists("shootButton")) {{ if (is_real(global.shootButton)) if (global.shootButton > 0) iw_shoot_key = global.shootButton; }}
-        if (variable_global_exists("buttonShoot")) {{ if (is_real(global.buttonShoot)) if (global.buttonShoot > 0) iw_shoot_key = global.buttonShoot; }}
-        if (variable_global_exists("shootbutton")) {{ if (is_real(global.shootbutton)) if (global.shootbutton > 0) iw_shoot_key = global.shootbutton; }}
-        if (variable_global_exists("shotbutton")) {{ if (is_real(global.shotbutton)) if (global.shotbutton > 0) iw_shoot_key = global.shotbutton; }}
+        {lookup}
         if ({shoot_held}) {{
             if (global.__iw_rf_cd > 0) global.__iw_rf_cd -= 1;
             if (global.__iw_rf_cd <= 0 && !{shoot_pressed}) {{
@@ -1849,7 +1911,7 @@ def player_step(config, shoot_script="", check_frozen=False, rf_flag=False, nati
             }}
         }} else global.__iw_rf_cd = max(1, global.__iw_rf_int);
     }}""" if shoot_script else ""
-    shoot_var = ", iw_shoot_key" if shoot_script else ""
+    shoot_var = ", iw_shoot_key" if lookup else ""
     nudge = ""
     if config.inputs.nudge and nudge_blocks is not None and phase != "end_step":
         native_moves = getattr(nudge_blocks, "native_moves", ())
@@ -1946,12 +2008,12 @@ var iw_vertical_gravity;
         if (variable_global_exists("buttonJump")) { if (is_real(global.buttonJump)) if (global.buttonJump > 0) iw_jump_key = global.buttonJump; }
         if (variable_global_exists("jumpbutton")) { if (is_real(global.jumpbutton)) if (global.jumpbutton > 0) iw_jump_key = global.jumpbutton; }
         iw_press_jump = keyboard_check_pressed(iw_jump_key);
-        if (keyboard_check(vk_shift) && (keyboard_check(vk_f1) || keyboard_check(vk_f3)
-                || keyboard_check(vk_f5) || keyboard_check(vk_f6)
-                || keyboard_check(vk_f10) || keyboard_check(vk_f12))) iw_press_jump = false;
+        if (""" + shift_held(config.inputs) + """) iw_press_jump = false;
         if (iw_press_jump) {
             __VERTICAL_DIRECTION__
-            if (place_free(x, y + iw_jump_dir)) __VERTICAL_SPEED__ = -8.5 * iw_jump_dir;
+            if (place_free(x, y + iw_jump_dir) && __VERTICAL_SPEED__ * iw_jump_dir > -7) {
+                __VERTICAL_SPEED__ = -7 * iw_jump_dir;
+            }
         }
     }
 """
@@ -1976,9 +2038,9 @@ var iw_vertical_gravity;
 var iw_jump_dir, iw_press_jump, iw_jump_key, iw_tp_btn{shoot_var};
 if ({live}!global.__iw_sl_ui) {{
     {read_frozen}
-    iw_tp_btn = (keyboard_check(vk_control) && mouse_check_button(mb_left));
-    if (global.__iw_tp_mode == 0) iw_tp_btn = (iw_tp_btn || mouse_check_button(mb_middle));
-    else if (global.__iw_tp_mode == 2) iw_tp_btn = mouse_check_button(mb_right);
+    if (global.__iw_tp_mode == 0) iw_tp_btn = mouse_check_button(mb_middle);
+    else if (global.__iw_tp_mode == 1) iw_tp_btn = keyboard_check_direct(vk_control) && mouse_check_button(mb_left);
+    else iw_tp_btn = mouse_check_button(mb_right);
     if (global.__iw_tp_on && iw_tp_btn{tp_test}) {{
         {teleport}
     }}
@@ -2033,12 +2095,23 @@ def _gms_slot_line(fields, *, series=""):
                      for i, name in enumerate(fields)) + series.replace("@", str(index))
 
 
-def slot_actions(gui):
+def slot_actions(gui, *, inputs=InputSettings()):
+    # A user may bind a command to a menu key. Never also apply the built-in
+    # action (in particular, loading with Del must not delete the same slot).
+    occupied = reserved_bindings(inputs)
+
+    def menu_key(key, symbol):
+        if key in occupied:
+            return "false"
+        shift = " && !keyboard_check(vk_shift)" if (key | SHIFT) in occupied else ""
+        return f"(keyboard_check_pressed({symbol}) && !keyboard_check(vk_control){shift})"
+
     mouse = ("iw_mx = device_mouse_x_to_gui(0) - 16; iw_my = device_mouse_y_to_gui(0) - 16;"
              if gui else "iw_mx = mouse_x - global.__iw_view_x - 16; iw_my = mouse_y - global.__iw_view_y - 16;")
     return f"""
-iw_save = keyboard_check_pressed(vk_f7); iw_load = keyboard_check_pressed(vk_f8);
-iw_fresh_trial = iw_load && keyboard_check(vk_shift);
+iw_save = {pressed(inputs, "save")};
+iw_fresh_trial = {pressed(inputs, "reroll")};
+iw_load = iw_fresh_trial || {pressed(inputs, "load")};
 if (global.__iw_cmd_save) {{ iw_save = true; global.__iw_cmd_save = 0; }}
 if (global.__iw_cmd_load) {{
     iw_load = true; iw_fresh_trial = global.__iw_cmd_load == 2; global.__iw_cmd_load = 0;
@@ -2049,14 +2122,15 @@ if (global.__iw_sl_ui) {{
         global.__iw_sl_ui = 0; global.__iw_sl_cache_page = -1;
         keyboard_clear(vk_escape);
     }} else {{
-        if (keyboard_check_pressed(vk_up)) global.__iw_sl_slot = (global.__iw_sl_slot + 48) mod 50 + 1;
-        if (keyboard_check_pressed(vk_down)) global.__iw_sl_slot = global.__iw_sl_slot mod 50 + 1;
+        if ({menu_key(38, "vk_up")}) global.__iw_sl_slot = (global.__iw_sl_slot + 48) mod 50 + 1;
+        if ({menu_key(40, "vk_down")}) global.__iw_sl_slot = global.__iw_sl_slot mod 50 + 1;
         global.__iw_sl_page = floor((global.__iw_sl_slot - 1) / 10);
-        if (keyboard_check_pressed(vk_left)) global.__iw_sl_slot = ((global.__iw_sl_page + 4) mod 5) * 10 + 1;
-        if (keyboard_check_pressed(vk_right)) global.__iw_sl_slot = ((global.__iw_sl_page + 1) mod 5) * 10 + 1;
+        if ({menu_key(37, "vk_left")}) global.__iw_sl_slot = ((global.__iw_sl_page + 4) mod 5) * 10 + 1;
+        if ({menu_key(39, "vk_right")}) global.__iw_sl_slot = ((global.__iw_sl_page + 1) mod 5) * 10 + 1;
         global.__iw_sl_page = floor((global.__iw_sl_slot - 1) / 10);
-        if (keyboard_check_pressed(vk_enter)) iw_save = true;
-        iw_rename = keyboard_check_pressed(78); iw_delete = keyboard_check_pressed(vk_delete);
+        if ({menu_key(13, "vk_enter")}) iw_save = true;
+        iw_rename = {menu_key(78, "78")};
+        iw_delete = {menu_key(46, "vk_delete")};
         if (mouse_check_button_pressed(mb_left)) {{
             {mouse}
             if (iw_my >= 6 && iw_my <= 24) {{
@@ -2104,7 +2178,7 @@ if (global.__iw_sl_ui && global.__iw_sl_cache_page != global.__iw_sl_page) {{
 
 def slot_step(player_index, save_script, gui, native, controller, create_function, game_overs,
               snapshots=False, has_reverse=False, phase_variables=None, slot_identity=-1, arena=None,
-              exclusive_rooms=None, gms_text=False, progress_only=False):
+              exclusive_rooms=None, gms_text=False, progress_only=False, inputs=InputSettings()):
     arena = arena or {}
     retire_departing_players = "\n".join(
         f"if (room != iw_room && iw_room == {room} && iw_pobj == {role}) {{\n"
@@ -2358,7 +2432,7 @@ var iw_tl_obj, iw_tl_index, iw_tl_exact, iw_tl_data, iw_ctl_detail, iw_pending, 
 {text_vars}
 {arena.get("vars", "")}
 if (global.__iw_lock_new == 1) global.__iw_lock_new = 0;
-{slot_actions(gui)}
+{slot_actions(gui, inputs=inputs)}
 if (iw_load) {{
     global.__iw_sl_load_id += 1; global.__iw_sl_load_slot = global.__iw_sl_slot;
     global.__iw_sl_load_result = 4;
@@ -2810,7 +2884,6 @@ def main_step(config, player_index, save_script="", gui=False, native=True, cont
     legacy_escape = """
 if (!global.__iw_sl_ui && keyboard_check_pressed(vk_escape)) game_end();
 """ if escape_ends_game else ""
-    import re
     gms2 = create_function == "instance_create_depth"
     if config.safe_minimal:
         return init_state(config) + slot_sync_cmd() + live_sync_state(gms2)
@@ -2823,21 +2896,21 @@ if (!global.__iw_sl_ui && keyboard_check_pressed(vk_escape)) game_end();
         player_index, save_script, gui, native, controller, create_function, game_overs,
         snapshots, has_reverse=has_reverse, phase_variables=phase_variables,
         slot_identity=slot_identity, arena=arena, exclusive_rooms=exclusive_rooms, gms_text=gms_text,
-        progress_only=vm_slots,
+        progress_only=vm_slots, inputs=config.inputs,
     )
     code = (init_state(config) + aliases + load_options
             + hotkeys(gms2, slot_menu=not config.full_state, player_index=player_index, game_overs=game_overs,
-                      world_index=world_index, gm8=not vm_slots, early_vm=early_vm)
+                      world_index=world_index, gm8=not vm_slots, early_vm=early_vm,
+                      inputs=config.inputs)
             + legacy_escape + gm8_boot_warp(config, player_index, create_function, boot_save=boot_save,
                                            gm8=not vm_slots, boot_cleanup=boot_cleanup, boot_world=boot_world,
                                            world_index=world_index, early_vm=early_vm, startup=startup,
                                            warp_save_map=warp_save_map, string_rooms=string_rooms)
             + live_sync_cmd(gms2, player_index=player_index, world_index=world_index, gm8=not vm_slots,
                             early_vm=early_vm, startup=startup, warp_save_map=warp_save_map, string_rooms=string_rooms)
-            + save_options + slots + skip_progress(native, controller)
+            + save_options + slots + skip_progress(native, controller, inputs=config.inputs)
             + live_sync_state(gms2))
-    return re.sub(r"keyboard_check_pressed\((vk_f\d+|vk_home|vk_end|vk_insert|vk_pageup|vk_pagedown|219|221)\)",
-                  lambda match: f"({match[0]} && !keyboard_check(vk_control))", code)
+    return code
 
 
 def gms_speed_sync(gms2):
@@ -3075,6 +3148,18 @@ var iw_cover_l, iw_cover_t, iw_cover_r, iw_cover_b, iw_cover_alpha;""" if pro el
     hitbox_space = overlay_hitbox_space(gui, camera) if pro else ""
     apple_cover = overlay_occlusion(player_index, "iw_wx - 12", "iw_wy - 16",
                                     "iw_wx + 12", "max(iw_wy + 11, iw_vy + iw_vh - 10)") if pro else ""
+    save_key = config.inputs.hotkey("save")
+    load_key = config.inputs.hotkey("load")
+    name_label = "NAME" if 78 in reserved_bindings(config.inputs) else "NAME N"
+    save_label = "SAVE" + (f" {key_name(save_key)}" if save_key else "")
+    load_label = "LOAD" + (f" {key_name(load_key)}" if load_key else "")
+    # Shift combinations need more space than the 72-pixel buttons provide.
+    menu_footer = ""
+    if max(len(save_label), len(load_label)) > 8:
+        menu_footer = f"""
+    draw_text(iw_px + 10, iw_py + 288, "{save_label}");
+    draw_text(iw_px + 162, iw_py + 288, "{load_label}");"""
+        save_label, load_label = "SAVE", "LOAD"
     timer_bottom = "iw_vy + 4 + (2 + iw_sp_n) * iw_lh"
     timer_cover = overlay_occlusion(player_index, "iw_tx", "iw_vy", "iw_tx + 148", timer_bottom) if pro else ""
     fade = " * iw_cover_alpha" if pro else ""
@@ -3094,9 +3179,9 @@ iw_vx += 8; iw_vy += 8;
 if (global.__iw_sl_ui) {{
     iw_px = iw_vx + 8; iw_py = iw_vy + 8;
     draw_set_color(c_black); draw_set_alpha(0.88);
-    draw_rectangle(iw_px, iw_py, iw_px + 316, iw_py + 292, false);
+    draw_rectangle(iw_px, iw_py, iw_px + 316, iw_py + {312 if menu_footer else 292}, false);
     draw_set_color(c_aqua); draw_set_alpha(0.95);
-    draw_rectangle(iw_px, iw_py, iw_px + 316, iw_py + 292, true);
+    draw_rectangle(iw_px, iw_py, iw_px + 316, iw_py + {312 if menu_footer else 292}, true);
     draw_set_color(c_white); draw_set_alpha(1);
     draw_text(iw_px + 8, iw_py + 7, "SL [" + string(global.__iw_sl_page + 1) + "/5]  #" + string(global.__iw_sl_slot));
     draw_set_color(c_dkgray); draw_rectangle(iw_px + 192, iw_py + 5, iw_px + 230, iw_py + 23, false);
@@ -3126,10 +3211,10 @@ if (global.__iw_sl_ui) {{
     draw_set_color(c_olive); draw_rectangle(iw_px + 160, iw_py + 258, iw_px + 234, iw_py + 284, false);
     draw_set_color(c_maroon); draw_rectangle(iw_px + 238, iw_py + 258, iw_px + 308, iw_py + 284, false);
     draw_set_color(c_white); draw_set_alpha(1);
-    draw_text(iw_px + 14, iw_py + 264, "SAVE F7");
-    draw_text(iw_px + 90, iw_py + 264, "LOAD F8");
-    draw_text(iw_px + 170, iw_py + 264, "NAME N");
-    draw_text(iw_px + 255, iw_py + 264, "DEL");
+    draw_text(iw_px + 14, iw_py + 264, "{save_label}");
+    draw_text(iw_px + 90, iw_py + 264, "{load_label}");
+    draw_text(iw_px + 170, iw_py + 264, "{name_label}");
+    draw_text(iw_px + 255, iw_py + 264, "DEL");{menu_footer}
 }}
 if (global.__iw_timer) {{
     iw_lh = max(15, string_height("0") + 2);

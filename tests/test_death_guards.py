@@ -460,6 +460,29 @@ class PlayerShieldRefill(unittest.TestCase):
                 self.assertEqual(machine.values["global.__iw_hp"], 7)
                 self.assertEqual(machine.values["global.__iw_hit_cd"], 0)
 
+    def test_same_room_portal_preserves_remaining_shield_unless_dead_or_restarting(self):
+        tick = hotkeys(player_index=0, game_overs=[9])
+        for trigger, hp, expected in (("warp", 2, 2), ("delayed", 2, 2), ("warp", 0, 3),
+                                      ("restart", 2, 3), ("game_over", 2, 3)):
+            with self.subTest(trigger=trigger, hp=hp):
+                machine = Machine()
+                machine.run(init_state(CheatConfig(god=True, hp_max=3)))
+                machine.instances = {100001: dict(id=100001, object_index=0, x=400, y=300)}
+                machine.run(tick)
+                machine.values["global.__iw_hp"] = hp
+                machine.values["global.__iw_rm_started"] = 1
+                if trigger == "delayed":
+                    machine.instances.clear()
+                    machine.run(tick)
+                machine.instances = {100002: dict(id=100002, object_index=0, x=32, y=32)}
+                if trigger == "restart":
+                    machine.pressed.add(82)
+                if trigger == "game_over":
+                    machine.instances[100003] = dict(object_index=9)
+                machine.run(tick)
+                self.assertEqual(machine.values["global.__iw_hp"], expected)
+                self.assertEqual(machine.values["global.__iw_p_id"], 100002)
+
     def test_old_snapshot_initializes_position_before_comparing(self):
         machine = Machine()
         machine.run(init_state(CheatConfig(god=True, hp_max=7)))
